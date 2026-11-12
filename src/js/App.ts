@@ -223,7 +223,6 @@ export class App {
 
       if (needWalk) {
         // Компания идёт на место, камера сопровождает
-        this.uiManager.showSubtitles(`📍 ${location.label}`);
         this.director.followWalk();
         await this.stage.goTo(location);
         if (token !== this.startToken) return;

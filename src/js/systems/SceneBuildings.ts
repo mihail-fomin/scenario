@@ -34,6 +34,7 @@ export class SceneBuildings {
     this.createPanelHouse(9, 5, { x: -55, z: -30 }, -Math.PI / 2, { id: 'house-9-5-nw', label: 'Дом 9×5 (сев-зап)' });
     this.createPanelHouse(5, 5, { x: 60, z: -20 }, -Math.PI / 2, { id: 'house-5-5-ne', label: 'Дом 5×5 (сев-вост)' });
     this.createPanelHouse(9, 3, { x: -50, z: 60 }, Math.PI, { id: 'house-9-3-sw', label: 'Дом 9×3 (юг-зап)' });
+    this.createPanelHouse(9, 6, { x: -77, z: 132 }, Math.PI / 2, { id: 'house-9-6-s', label: 'Дом 9×6 (юг)' });
     this.createPanelHouse(5, 6, { x: 40, z: 140 }, -Math.PI / 2, { id: 'house-5-6-s', label: 'Дом 5×6 (юг)' });
     this.createPanelHouse(9, 4, { x: 0, z: 240 }, Math.PI, { id: 'lenina-128', label: 'Ленина 128' });
     this.createPanelHouse(9, 4, { x: 120, z: 220 }, Math.PI, { id: 'lenina-124', label: 'Ленина 124' });
