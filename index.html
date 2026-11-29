@@ -9,7 +9,7 @@
 <body>
     <div id="canvas-container">
         <div id="ui">
-            <button id="burger-menu" class="burger-menu">
+            <button id="burger-menu" class="burger-menu" type="button" aria-label="Истории" aria-controls="dialogue-selector" aria-expanded="false">
                 <span></span>
                 <span></span>
                 <span></span>
@@ -21,6 +21,9 @@
 
             <div id="subtitles"></div>
         </div>
+        <p id="scene-startup-error" role="alert" hidden>
+            Не удалось запустить 3D-сцену. Перезагрузите страницу или проверьте, доступен ли WebGL 2 в браузере.
+        </p>
     </div>
 
     <script type="module" src="/main.ts"></script>

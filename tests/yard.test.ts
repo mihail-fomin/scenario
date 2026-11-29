@@ -8,6 +8,15 @@ import { findInteraction } from '../src/js/systems/SceneInteraction';
 import { SceneBuildings } from '../src/js/systems/SceneBuildings';
 import { SceneDecor } from '../src/js/systems/SceneDecor';
 import { createYardProps } from '../src/js/systems/YardProps';
+import type { TTSInterface } from '../src/types/index';
+
+vi.mock(import('../src/js/utils/textures'), async importOriginal => {
+  const actual = await importOriginal();
+  // These tests need the scene's meshes and material settings, but do not sample texture pixels.
+  const texture = () => new THREE.Texture();
+  const textures = Object.keys(actual).filter(name => name.endsWith('Texture')).map(name => [name, texture]);
+  return { ...actual, ...Object.fromEntries(textures) };
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -15,16 +24,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function stubTextureCanvas(): void {
-  const draw = () => undefined;
-  const context = {
-    beginPath: draw, closePath: draw, moveTo: draw, lineTo: draw, stroke: draw, fill: draw,
-    fillRect: draw, clearRect: draw, arc: draw, ellipse: draw, bezierCurveTo: draw, quadraticCurveTo: draw, strokeRect: draw,
-    translate: draw, rotate: draw, save: draw, restore: draw, fillText: draw, putImageData: draw,
-    createLinearGradient: () => ({ addColorStop: draw }), createRadialGradient: () => ({ addColorStop: draw }),
-    getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) })
-  };
-  vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => context }) });
+function fakeSpeech() {
+  vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+  return { getIsSupported: () => true, speak: vi.fn<TTSInterface['speak']>(), stop: vi.fn() };
 }
 
 describe('Футбольный раунд', () => {
@@ -89,17 +91,69 @@ describe('Запуск историй', () => {
     expect(advance).toHaveBeenCalledOnce();
   });
 
-  it('отменяет таймер озвучки, оставляя таймер субтитров', () => {
-    vi.useFakeTimers();
+  it('даёт начавшейся озвучке закончить реплику и продлевает ожидание при прогрессе', () => {
+    const tts = fakeSpeech();
     const playback = new DialoguePlayback();
     const advance = vi.fn();
-    const cancel = playback.after(playback.current, 600, advance);
-    cancel();
-    playback.after(playback.current, 1800, advance);
-    vi.advanceTimersByTime(600);
+    playback.playLine('Привет!', tts, advance);
+    const [, start, end, , progress] = tts.speak.mock.calls[0];
+    start?.();
+    vi.advanceTimersByTime(12_000);
     expect(advance).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1200);
+    progress?.();
+    vi.advanceTimersByTime(8_000);
+    expect(tts.stop).not.toHaveBeenCalled();
+    expect(advance).not.toHaveBeenCalled();
+
+    end?.();
+    vi.advanceTimersByTime(30_000);
     expect(advance).toHaveBeenCalledOnce();
+    expect(tts.stop).not.toHaveBeenCalled();
+  });
+
+  it('при отсутствии старта отменяет озвучку и продолжает историю субтитрами', () => {
+    const tts = fakeSpeech();
+    const playback = new DialoguePlayback();
+    const advance = vi.fn();
+    playback.playLine('Привет!', tts, advance);
+    const [, start, end] = tts.speak.mock.calls[0];
+    vi.advanceTimersByTime(4_001);
+    expect(tts.stop).toHaveBeenCalledOnce();
+    expect(advance).toHaveBeenCalledOnce();
+    start?.();
+    end?.();
+    expect(advance).toHaveBeenCalledOnce();
+
+    playback.playLine('Следующая реплика.', tts, advance);
+    expect(tts.speak).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1_700);
+    expect(advance).toHaveBeenCalledTimes(2);
+  });
+
+  it('завершает зависшую озвучку и пробует снова в новой истории', () => {
+    const tts = fakeSpeech();
+    const playback = new DialoguePlayback();
+    const advance = vi.fn();
+    playback.playLine('Привет!', tts, advance);
+    const [, start, end, error] = tts.speak.mock.calls[0];
+    start?.();
+    vi.advanceTimersByTime(18_001);
+    expect(tts.stop).toHaveBeenCalledOnce();
+    expect(advance).toHaveBeenCalledOnce();
+
+    playback.reset();
+    playback.playLine('Следующая история.', tts, advance);
+    expect(tts.speak).toHaveBeenCalledTimes(2);
+    error?.('synthesis_failed');
+    end?.();
+    expect(advance).toHaveBeenCalledOnce();
+
+    const [, , , currentError] = tts.speak.mock.calls[1];
+    currentError?.('not_allowed');
+    vi.advanceTimersByTime(1_699);
+    expect(advance).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1);
+    expect(advance).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -131,11 +185,13 @@ describe('Выбор предмета в сцене', () => {
   });
 
   it('видит сюжетные предметы с заданных ракурсов в собранном дворе', () => {
-    stubTextureCanvas();
     vi.spyOn(Math, 'random').mockReturnValue(0.4);
     const scene = new THREE.Scene();
     new SceneBuildings(scene).buildAll();
     new SceneDecor(scene);
+    const draw = () => undefined;
+    const context = { fillRect: draw, strokeRect: draw, fillText: draw, translate: draw, rotate: draw, save: draw, clearRect: draw, restore: draw };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
     createYardProps(scene);
     scene.updateMatrixWorld(true);
     const camera = new THREE.PerspectiveCamera(60, 390 / 844, 0.3, 400);
@@ -172,7 +228,6 @@ describe('Выбор предмета в сцене', () => {
   });
 
   it('передаёт действие футбола при выборе мяча или газона поля', () => {
-    stubTextureCanvas();
     const scene = new THREE.Scene();
     new SceneDecor(scene);
     scene.updateMatrixWorld(true);
@@ -196,7 +251,6 @@ describe('Выбор предмета в сцене', () => {
 
 describe('Пятиэтажки', () => {
   it('размещает единственное крыльцо парикмахерской на торце Ленина-124/2 со стороны дороги', () => {
-    stubTextureCanvas();
     const scene = new THREE.Scene();
     new SceneBuildings(scene).buildAll();
     scene.updateMatrixWorld(true);

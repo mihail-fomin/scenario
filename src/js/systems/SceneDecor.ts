@@ -3,7 +3,7 @@ import {
   asphaltTexture, asphaltPatchTexture, pavingTexture, sandTexture, pitchTexture, woodTexture, glowTexture, withRepeat,
   paintedMetalTexture, panelWallTexture, surfaceDataTexture, wornPaintTexture, applyBoxWorldUV, footballTexture, goalNetTexture
 } from '../utils/textures.js';
-import { FOOTBALL_SPOT } from '../data/yard.js';
+import { FOOTBALL_SPOT, GARAGE_ROW } from '../data/yard.js';
 import { BALL_RADIUS, BALL_START, GOAL_HALF_WIDTH, GOAL_POST_RADIUS, GOAL_X } from './FootballRound.js';
 import type { Interactive } from './SceneInteraction.js';
 
@@ -401,11 +401,9 @@ export class SceneDecor {
 
   private createGarages(): void {
     const g = new THREE.Group();
-    const startX = 14, z = 32.5;
-    const colors = [0x8d6e63, 0x607d8b, 0x7e57c2, 0x78909c, 0x8d6e63, 0x546e7a, 0x6d4c41, 0x90a4ae];
-    const gw = 3.2;
+    const { startX, z, bayWidth: gw, depth, roofOverhang, colors } = GARAGE_ROW;
     const concrete = new THREE.MeshLambertMaterial({ color: 0xc7c1b3, map: panelWallTexture() });
-    const walls = applyBoxWorldUV(new THREE.BoxGeometry(gw - 0.05, 2.6, 5), 3.15, 2.6);
+    const walls = applyBoxWorldUV(new THREE.BoxGeometry(gw - 0.05, 2.6, depth), gw - 0.05, 2.6);
     const doorGeometry = new THREE.BoxGeometry(gw - 0.5, 2.2, 0.1);
 
     colors.forEach((c, i) => {
@@ -417,16 +415,17 @@ export class SceneDecor {
         color: c, map: paintedMetalTexture(), bumpMap: surfaceDataTexture('metal', 'height'), bumpScale: 0.025,
         roughnessMap: surfaceDataTexture('metal', 'roughness'), roughness: 0.95, metalness: 0.14
       }));
-      door.position.set(x, 1.15, z - 2.52);
+      door.position.set(x, 1.15, z - depth / 2 - 0.02);
       door.castShadow = door.receiveShadow = true;
       g.add(body, door);
       // ребра на воротах
       for (let k = 0; k < 4; k++) {
-        g.add(box(gw - 0.5, 0.05, 0.05, 0x333333, x, 0.4 + k * 0.55, z - 2.58, false));
+        g.add(box(gw - 0.5, 0.05, 0.05, 0x333333, x, 0.4 + k * 0.55, z - depth / 2 - 0.08, false));
       }
     });
     // Плоская крыша
-    g.add(box(colors.length * gw + 0.4, 0.2, 5.4, 0x424242, startX + (colors.length * gw) / 2, 2.7, z));
+    const rowWidth = colors.length * gw;
+    g.add(box(rowWidth + 2 * roofOverhang, 0.2, depth + 2 * roofOverhang, 0x424242, startX + rowWidth / 2, 2.7, z));
 
     this.add(g, 'decor-garages', 'Гаражи');
   }
@@ -727,7 +726,7 @@ export class SceneDecor {
 
   private createPowerPoles(): void {
     const g = new THREE.Group();
-    const xs = [-90, -60, -30, 0, 30, 60, 90];
+    const xs = [-90, -60, -30, 0, 34, 60, 90];
     const z = 54;
     const top: THREE.Vector3[][] = [[], [], []];
 

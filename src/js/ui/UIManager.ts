@@ -2,10 +2,7 @@ import { UIManagerInterface, UIElements, UICallbacks, DialogueSet } from '@/type
 
 export class UIManager implements UIManagerInterface {
   private elements: UIElements;
-  private callbacks: UICallbacks = {
-    onDialogueSetChange: undefined,
-    onDialogueStart: undefined
-  };
+  private callbacks: UICallbacks = {};
   
   constructor() {
     this.elements = {
@@ -15,41 +12,15 @@ export class UIManager implements UIManagerInterface {
       burgerMenu: document.getElementById('burger-menu') as HTMLButtonElement
     };
     
-    this.setupEventListeners();
-  }
-  
-  private setupEventListeners(): void {
-    // Добавляем поддержку touch событий для мобильных устройств
-    const addTouchSupport = (element: HTMLElement, callback: () => void) => {
-      element.addEventListener('click', callback);
-      element.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        callback();
-      });
-    };
-
-    // Обработчик для бургер-меню
-    if (this.elements.burgerMenu) {
-      addTouchSupport(this.elements.burgerMenu, () => {
-        this.toggleDialogueMenu();
-      });
-    }
-
-    // Обработчик для карточек диалогов будет добавлен в updateDialogueSelector
+    this.elements.burgerMenu?.addEventListener('click', () => {
+      this.setMenuOpen(!this.elements.dialogueSelector?.classList.contains('menu-open'));
+    });
   }
 
-  private toggleDialogueMenu(): void {
-    if (!this.elements.dialogueSelector || !this.elements.burgerMenu) return;
-    
-    const isOpen = this.elements.dialogueSelector.classList.contains('menu-open');
-    
-    if (isOpen) {
-      this.elements.dialogueSelector.classList.remove('menu-open');
-      this.elements.burgerMenu.classList.remove('active');
-    } else {
-      this.elements.dialogueSelector.classList.add('menu-open');
-      this.elements.burgerMenu.classList.add('active');
-    }
+  private setMenuOpen(open: boolean): void {
+    this.elements.dialogueSelector?.classList.toggle('menu-open', open);
+    this.elements.burgerMenu?.classList.toggle('active', open);
+    this.elements.burgerMenu?.setAttribute('aria-expanded', String(open));
   }
   
   public setCallbacks(callbacks: UICallbacks): void {
@@ -74,69 +45,35 @@ export class UIManager implements UIManagerInterface {
   }
 
   public updateDialogueSelector(dialogueSets: DialogueSet[], currentId: string): void {
-    if (!this.elements.dialogueSelector) {
+    const { dialogueSelector, burgerMenu } = this.elements;
+    if (!dialogueSelector) {
       console.warn('Элемент dialogue-selector не найден в DOM');
       return;
     }
 
-    // Очищаем текущие карточки
-    this.elements.dialogueSelector.innerHTML = '';
-    
-    // Создаем карточки для каждого диалога
-    dialogueSets.forEach(dialogueSet => {
-      const card = document.createElement('div');
+    const cards = dialogueSets.map(dialogueSet => {
+      const card = document.createElement('button');
+      card.type = 'button';
       card.className = 'dialogue-card';
       card.dataset.dialogueId = dialogueSet.id;
-      
-      // Добавляем класс active для текущего диалога
-      if (dialogueSet.id === currentId) {
-        card.classList.add('active');
-      }
-      
-      card.innerHTML = `
-        <div class="dialogue-card-title">${dialogueSet.title}</div>
-        <div class="dialogue-card-description">${dialogueSet.description}</div>
-      `;
-      
-      // Обработчик клика: на мобильных устройствах автоматически запускает диалог
-      const handleCardClick = () => {
-        const isMobile = window.innerWidth <= 768;
-        
-        if (isMobile) {
-          // На мобильных устройствах автоматически запускаем диалог
-          if (this.callbacks.onDialogueStart) {
-            this.callbacks.onDialogueStart(dialogueSet.id);
-          }
-          // Закрываем меню после выбора
-          if (this.elements.dialogueSelector && this.elements.burgerMenu) {
-            this.elements.dialogueSelector.classList.remove('menu-open');
-            this.elements.burgerMenu.classList.remove('active');
-          }
-        } else {
-          // На десктопе просто меняем набор диалогов
-          if (this.callbacks.onDialogueSetChange) {
-            this.callbacks.onDialogueSetChange(dialogueSet.id);
-          }
+      const title = document.createElement('span');
+      title.className = 'dialogue-card-title';
+      title.textContent = dialogueSet.title;
+      const description = document.createElement('span');
+      description.className = 'dialogue-card-description';
+      description.textContent = dialogueSet.description;
+      card.append(title, description);
+      card.addEventListener('click', () => {
+        this.callbacks.onDialogueStart?.(dialogueSet.id);
+        if (dialogueSelector.classList.contains('menu-open')) {
+          this.setMenuOpen(false);
+          burgerMenu?.focus();
         }
-      };
-
-      // Обработчик двойного клика для десктопа (автоматический запуск)
-      const handleCardDoubleClick = () => {
-        // Двойной клик работает только на десктопе
-        if (window.innerWidth > 768 && this.callbacks.onDialogueStart) {
-          this.callbacks.onDialogueStart(dialogueSet.id);
-        }
-      };
-
-      card.addEventListener('click', handleCardClick);
-      card.addEventListener('dblclick', handleCardDoubleClick);
-      card.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        handleCardClick();
       });
-      
-      this.elements.dialogueSelector.appendChild(card);
+      return card;
     });
+    dialogueSelector.replaceChildren(...cards);
+    this.setActiveDialogueCard(currentId);
   }
 
   public setDialogueInfo(title: string, description: string): void {
@@ -149,16 +86,11 @@ export class UIManager implements UIManagerInterface {
   }
 
   public setActiveDialogueCard(dialogueId: string): void {
-    if (!this.elements.dialogueSelector) return;
-
-    // Убираем класс active со всех карточек
-    const cards = this.elements.dialogueSelector.querySelectorAll('.dialogue-card');
-    cards.forEach(card => card.classList.remove('active'));
-
-    // Добавляем класс active к выбранной карточке
-    const activeCard = this.elements.dialogueSelector.querySelector(`[data-dialogue-id="${dialogueId}"]`);
-    if (activeCard) {
-      activeCard.classList.add('active');
-    }
+    this.elements.dialogueSelector?.querySelectorAll<HTMLButtonElement>('.dialogue-card').forEach(card => {
+      const active = card.dataset.dialogueId === dialogueId;
+      card.classList.toggle('active', active);
+      if (active) card.setAttribute('aria-current', 'true');
+      else card.removeAttribute('aria-current');
+    });
   }
 }

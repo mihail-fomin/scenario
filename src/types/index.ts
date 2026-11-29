@@ -76,7 +76,6 @@ export interface UIElements {
 
 // Типы колбэков UI
 export interface UICallbacks {
-  onDialogueSetChange?: (dialogueSetId: string) => void;
   onDialogueStart?: (dialogueSetId: string) => void;
 }
 
@@ -157,7 +156,13 @@ export interface DialogueSystemInterface {
 
 // Интерфейс для системы TTS
 export interface TTSInterface {
-  speak(text: string, onStart?: () => void, onEnd?: () => void, onError?: (error: TTSErrorType) => void): void;
+  speak(
+    text: string,
+    onStart?: () => void,
+    onEnd?: () => void,
+    onError?: (error: TTSErrorType) => void,
+    onProgress?: () => void
+  ): void;
   stop(): void;
   pause(): void;
   resume(): void;

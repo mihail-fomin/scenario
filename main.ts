@@ -1,15 +1,11 @@
 import { App } from './src/js/App.js';
 
-// Создание и запуск приложения
-const app = new App();
-
-// Добавление рендерера в DOM
-const canvasContainer = document.getElementById('canvas-container');
-if (canvasContainer) {
-  canvasContainer.appendChild(app.getSceneManager().getRenderer().domElement);
+try {
+  const app = new App();
+  document.getElementById('canvas-container')?.appendChild(app.getSceneManager().getRenderer().domElement);
+  window.addEventListener('beforeunload', () => app.dispose());
+} catch (error) {
+  console.error('Не удалось запустить 3D-сцену:', error);
+  document.getElementById('ui')?.setAttribute('hidden', '');
+  document.getElementById('scene-startup-error')?.removeAttribute('hidden');
 }
-
-// Обработка закрытия страницы
-window.addEventListener('beforeunload', () => {
-  app.dispose();
-});

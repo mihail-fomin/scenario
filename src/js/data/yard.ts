@@ -12,6 +12,15 @@ export interface StorySpot extends YardSpot {
 
 export const GROCERY_PORCH_HEIGHT = 0.86;
 
+export const GARAGE_ROW = {
+  startX: 14,
+  z: 32.5,
+  bayWidth: 3.2,
+  depth: 5,
+  roofOverhang: 0.2,
+  colors: [0x8d6e63, 0x607d8b, 0x7e57c2, 0x78909c, 0x8d6e63, 0x546e7a, 0x6d4c41, 0x90a4ae]
+} as const;
+
 export const STORY_SPOTS: StorySpot[] = [
   {
     id: 'garage-number', label: 'Номер на воротах', dialogueId: 'dialogue1',

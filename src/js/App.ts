@@ -39,7 +39,6 @@ export class App {
   private timeControl: TimeControl | null = null;
   private readonly playback = new DialoguePlayback();
   private storyInProgress = false;
-  private speechAvailable = true;
   private cancelStoryTime?: () => void;
   private yard: YardPanel | null = null;
   private football: FootballRound | null = null;
@@ -115,7 +114,6 @@ export class App {
   
   private setupUI(): void {
     this.uiManager.setCallbacks({
-      onDialogueSetChange: (dialogueSetId: string) => this.changeDialogueSet(dialogueSetId),
       onDialogueStart: (dialogueSetId: string) => this.startStory(dialogueSetId)
     });
 
@@ -224,28 +222,9 @@ export class App {
     });
     this.director?.onLine(character, dialogue.text, emotion);
     
-    const readingTime = Math.max(1700, dialogue.text.length * 66);
-    const shownAt = performance.now();
-    let finished = false;
-    let cancelTimer = () => {};
-    const advance = () => {
-      if (finished || run !== this.playback.current) return;
-      finished = true;
-      cancelTimer();
+    this.playback.playLine(dialogue.text, this.tts, () => {
       this.director?.onLineEnd();
       this.playback.after(run, 200, () => this.nextDialogue());
-    };
-    if (!this.speechAvailable || !this.tts.getIsSupported()) {
-      this.playback.after(run, readingTime, advance);
-      return;
-    }
-
-    cancelTimer = this.playback.after(run, Math.max(8500, readingTime * 2.6), advance);
-    this.tts.speak(dialogue.text, undefined, advance, () => {
-      if (finished || run !== this.playback.current) return;
-      this.speechAvailable = false;
-      cancelTimer();
-      cancelTimer = this.playback.after(run, Math.max(0, readingTime - (performance.now() - shownAt)), advance);
     });
   }
   
@@ -272,24 +251,21 @@ export class App {
     });
   }
 
-  private changeDialogueSet(dialogueSetId: string): void {
-    if (!this.dialogueSystem || !ALL_DIALOGUE_SETS.some(story => story.id === dialogueSetId)) return;
-    if (this.storyInProgress) this.stopStory();
+  private async startStory(dialogueSetId: string): Promise<void> {
+    const story = this.dialogueSetManager.getDialogueSet(dialogueSetId);
+    if (!this.dialogueSystem || !this.stage || !this.director || !story) return;
+    if (this.storyInProgress) {
+      if (this.dialogueSetManager.getCurrentDialogueSet()?.id === dialogueSetId) return;
+      this.stopStory();
+    }
+
+    this.closeYard();
     this.dialogueSetManager.setCurrentDialogueSet(dialogueSetId);
-    const story = this.dialogueSetManager.getCurrentDialogueSet();
-    if (!story) return;
     this.dialogueSystem.setDialogueSet(story);
     this.uiManager.setDialogueInfo(story.title, story.description);
     this.uiManager.setActiveDialogueCard(story.id);
-  }
-
-  private async startStory(dialogueSetId: string): Promise<void> {
-    if (!this.dialogueSystem || !this.stage || !this.director || !ALL_DIALOGUE_SETS.some(story => story.id === dialogueSetId)) return;
-    this.closeYard();
-    this.changeDialogueSet(dialogueSetId);
     const run = this.playback.reset();
     this.storyInProgress = true;
-    this.speechAvailable = true;
 
     const location = getLocationForDialogue(dialogueSetId);
     const needWalk = !this.stage.isAt(location);

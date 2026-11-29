@@ -1,20 +1,20 @@
 import { TTSInterface, TTSErrorType } from '@/types/index';
 
 export class TextToSpeech implements TTSInterface {
-  private isSupported: boolean;
+  private readonly isSupported: boolean;
   private isSpeaking: boolean = false;
   private currentUtterance: SpeechSynthesisUtterance | null = null;
-  private speechTimeout: number | null = null;
 
   constructor() {
-    this.isSupported = 'speechSynthesis' in window;
+    this.isSupported = Boolean(window.speechSynthesis) && typeof window.SpeechSynthesisUtterance === 'function';
   }
   
   public speak(
     text: string, 
     onStart?: () => void, 
     onEnd?: () => void, 
-    onError?: (error: TTSErrorType) => void
+    onError?: (error: TTSErrorType) => void,
+    onProgress?: () => void
   ): void {
     if (!this.isSupported) {
       console.warn('Text-to-Speech не поддерживается');
@@ -32,17 +32,26 @@ export class TextToSpeech implements TTSInterface {
     utterance.volume = 0.8;
     
     utterance.onstart = () => {
+      if (this.currentUtterance !== utterance) return;
       this.isSpeaking = true;
       if (onStart) onStart();
     };
+
+    utterance.onboundary = () => {
+      if (this.currentUtterance === utterance) onProgress?.();
+    };
     
     utterance.onend = () => {
+      if (this.currentUtterance !== utterance) return;
+      this.currentUtterance = null;
       this.isSpeaking = false;
       if (onEnd) onEnd();
     };
     
     utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
+      if (this.currentUtterance !== utterance) return;
       console.error('Ошибка воспроизведения речи:', event.error);
+      this.currentUtterance = null;
       this.isSpeaking = false;
       
       // Преобразование ошибки в наш тип
@@ -51,7 +60,13 @@ export class TextToSpeech implements TTSInterface {
     };
     
     this.currentUtterance = utterance;
-    speechSynthesis.speak(utterance);
+    try {
+      speechSynthesis.speak(utterance);
+    } catch (error) {
+      console.error('Не удалось запустить озвучку:', error);
+      this.stop();
+      onError?.('synthesis_failed');
+    }
   }
   
   private mapErrorType(error: string): TTSErrorType {
@@ -78,16 +93,10 @@ export class TextToSpeech implements TTSInterface {
   }
   
   public stop(): void {
-    if (this.isSupported) {
-      speechSynthesis.cancel();
-    }
+    const hadUtterance = this.currentUtterance !== null;
     this.isSpeaking = false;
     this.currentUtterance = null;
-    
-    if (this.speechTimeout) {
-      clearTimeout(this.speechTimeout);
-      this.speechTimeout = null;
-    }
+    if (hadUtterance) speechSynthesis.cancel();
   }
   
   public pause(): void {

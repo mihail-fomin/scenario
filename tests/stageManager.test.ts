@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { StageManager } from '../src/js/systems/StageManager';
 import { LOCATIONS, SLOT_OFFSETS } from '../src/js/data/stages';
+import { GARAGE_ROW } from '../src/js/data/yard';
 import type { CharacterInterface } from '../src/types/index';
 
 type FakeCharacter = CharacterInterface & { arrive(): void };
@@ -71,6 +72,44 @@ describe('StageManager', () => {
     expect(done).toBe(true);
     expect(stage.isWalking()).toBe(false);
     expect(stage.getLocation().id).toBe('garage');
+  });
+
+  it.each([['garage', 'store'], ['store', 'garage']])('маршрут %s → %s обходит гаражи', async (from, to) => {
+    const chars = makeChars();
+    const stage = new StageManager(chars);
+    await stage.goTo(LOCATIONS[from], true);
+    const arrival = stage.goTo(LOCATIONS[to]);
+    const { startX, z, bayWidth, depth, roofOverhang, colors } = GARAGE_ROW;
+    const obstacle = new THREE.Box3(
+      new THREE.Vector3(startX - roofOverhang, -1, z - depth / 2 - roofOverhang),
+      new THREE.Vector3(startX + colors.length * bayWidth + roofOverhang, 3, z + depth / 2 + roofOverhang)
+    );
+
+    for (let step = 0; step < 3; step++) {
+      for (const character of chars.filter(c => c.isMoving())) {
+        const previous = character.group.position.clone();
+        character.arrive();
+        const path = new THREE.Line3(previous, character.group.position);
+        const hit = new THREE.Ray(previous, path.delta(new THREE.Vector3()).normalize())
+          .intersectBox(obstacle, new THREE.Vector3());
+        expect(hit && previous.distanceTo(hit) <= path.distance()).toBeFalsy();
+      }
+      stage.update();
+      if (step === 0) {
+        expect(stage.isAt(LOCATIONS[to])).toBe(false);
+        const firstStopX = chars.map(character => character.group.position.x);
+        expect(firstStopX.every(x => x < obstacle.min.x) || firstStopX.every(x => x > obstacle.max.x)).toBe(true);
+        expect(new Set(firstStopX).size).toBe(chars.length);
+      }
+    }
+
+    expect(stage.isAt(LOCATIONS[to])).toBe(true);
+    await arrival;
+    const [x, zAtDestination] = LOCATIONS[to].center;
+    chars.forEach((character, i) => {
+      const [side, forward] = SLOT_OFFSETS[i];
+      expect(character.group.position.toArray()).toEqual([x + side, 0, zAtDestination + forward]);
+    });
   });
 
   it('центр группы — среднее положений', () => {
