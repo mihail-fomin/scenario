@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Window } from '../classes/Window.js';
 import { buildGroceryStore } from './GroceryStore.js';
 import { buildKhrushchevHouse } from './KhrushchevHouse.js';
+import { buildSchool } from './School.js';
 import {
   stuccoTexture, fenceConcreteTexture, panelWallTexture, roofTexture, applyBoxWorldUV
 } from '../utils/textures.js';
@@ -9,7 +10,7 @@ import {
 export type RegisterBuilding = (id: string, label: string, group: THREE.Group) => void;
 
 /**
- * Застройка: забор, детский сад, магазин, панельные дома, веранды, трубы и деревья вдоль забора.
+ * Застройка: школа, детский сад, магазин, панельные дома и дворовые сооружения.
  * Вынесено из SceneManager. Если передан register, объекты регистрируются в режиме отладки ассетов.
  */
 export class SceneBuildings {
@@ -26,7 +27,11 @@ export class SceneBuildings {
 
   /** Расставляет всю застройку района */
   public buildAll(): void {
-    this.createConcreteFence();
+    const kindergartenFence = this.buildConcreteFence('fence', new THREE.Box2(
+      new THREE.Vector2(-36, -78), new THREE.Vector2(36, -6)
+    ), true);
+    this.scene.add(kindergartenFence);
+    this.registerDebugAsset(kindergartenFence.name, 'Забор', kindergartenFence);
     this.createKindergarten();
 
     // Продуктовый магазин
@@ -46,99 +51,78 @@ export class SceneBuildings {
     this.createPanelHouse(9, 4, { x: 120, z: 220 }, Math.PI, { id: 'lenina-124', label: 'Ленина 124' });
     this.createPanelHouse(9, 4, { x: 230, z: 240 }, Math.PI, { id: 'lenina-122', label: 'Ленина 122' });
     this.createPanelHouse(16, 1, { x: -80, z: 30 }, Math.PI, { id: 'zavenyagina-4', label: 'Завенягина 4' });
+    this.createSchool();
 
     this.createVerandas();
     this.createPipes();
     this.createSideTrees();
   }
 
-  private createConcreteFence(): void {
-    const fenceGroup = new THREE.Group();
+  private createSchool(): void {
+    const school = buildSchool();
+    school.name = 'academic-lyceum';
+    school.position.set(128, 0, -44);
+    school.rotation.y = -Math.PI / 2;
+    // Local X = 81 puts the eastern fence at world Z = 37, before the sidewalk starts at Z = 38.
+    school.add(this.buildConcreteFence('school-fence', new THREE.Box2(
+      new THREE.Vector2(-61, -94), new THREE.Vector2(81, 26)
+    )));
+    this.scene.add(school);
+    this.registerDebugAsset(school.name, 'Академический лицей', school);
+  }
 
-    // Параметры детского сада
-    const kindergartenCenterX = 0;
-    const kindergartenCenterZ = -42;
-    const kindergartenWidth = 36;
-    const kindergartenDepth = 10;
-
-    // Расстояние от забора до детского сада
-    const fenceDistance = 18;
-
-    // Размер стороны квадратного забора (берем максимальный размер детского сада + расстояние с двух сторон)
-    const maxKindergartenSize = Math.max(kindergartenWidth, kindergartenDepth);
-    const fenceSideLength = maxKindergartenSize + 2 * fenceDistance;
-
-    // Параметры панелей
+  private buildConcreteFence(name: string, { min, max }: THREE.Box2, keepKindergartenSpacing = false): THREE.Group {
+    const fence = new THREE.Group();
+    fence.name = name;
     const panelWidth = 1.5;
-    const panelHeight = 1.242;
-    const panelDepth = 0.2;
-    const totalPanelWidth = panelWidth;
-
-    // Позиции углов квадрата
-    const halfSide = fenceSideLength / 2;
-    const corners = [
-      { x: kindergartenCenterX - halfSide, z: kindergartenCenterZ - halfSide }, // Левый нижний
-      { x: kindergartenCenterX + halfSide, z: kindergartenCenterZ - halfSide }, // Правый нижний
-      { x: kindergartenCenterX + halfSide, z: kindergartenCenterZ + halfSide }, // Правый верхний
-      { x: kindergartenCenterX - halfSide, z: kindergartenCenterZ + halfSide }, // Левый верхний
-    ];
-    
-    // Создаем 4 стороны квадрата
-    const sides = [
-      { start: corners[0], end: corners[1], rotation: 0 }, // Нижняя сторона (от левого к правому)
-      { start: corners[1], end: corners[2], rotation: Math.PI / 2 }, // Правая сторона (от нижнего к верхнему)
-      { start: corners[2], end: corners[3], rotation: Math.PI }, // Верхняя сторона (от правого к левому)
-      { start: corners[3], end: corners[0], rotation: -Math.PI / 2 }, // Левая сторона (от верхнего к нижнему)
-    ];
-    
-    // Создаем панели для каждой стороны
-    sides.forEach((side) => {
-      const dx = side.end.x - side.start.x;
-      const dz = side.end.z - side.start.z;
-      const sideLength = Math.sqrt(dx * dx + dz * dz);
-      const actualPanelsPerSide = Math.ceil(sideLength / totalPanelWidth);
-      
-      for (let i = 0; i < actualPanelsPerSide; i++) {
-        // Равномерно распределяем панели по всей длине стороны
-        // Используем центрирование панелей, чтобы они покрывали всю длину
-        const t = actualPanelsPerSide > 1 ? i / (actualPanelsPerSide - 1) : 0.5;
-        const panelX = side.start.x + dx * t;
-        const panelZ = side.start.z + dz * t;
-        
-        // Создаем панель
-        const panelGeometry = new THREE.BoxGeometry(panelWidth, panelHeight, panelDepth);
-        const panelMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff, map: fenceConcreteTexture() }); // Бетонная плита
-        const panel = new THREE.Mesh(panelGeometry, panelMaterial);
-        panel.position.set(panelX, 0.621, panelZ);
-        panel.rotation.y = side.rotation;
-        panel.castShadow = true;
-        panel.receiveShadow = true;
-        fenceGroup.add(panel);
-        
-        // Верхняя балка для каждой панели
-        const topBeamGeometry = new THREE.BoxGeometry(panelWidth, 0.3, 0.3);
-        const topBeamMaterial = new THREE.MeshLambertMaterial({ color: 0xC0C0C0 }); // Светло-серебристый
-        const topBeam = new THREE.Mesh(topBeamGeometry, topBeamMaterial);
-        topBeam.position.set(panelX, 1.3455, panelZ);
-        topBeam.rotation.y = side.rotation;
-        topBeam.castShadow = true;
-        fenceGroup.add(topBeam);
-        
-        // Опорный столб для каждой панели
-        const postGeometry = new THREE.BoxGeometry(0.3, 1.518, 0.3);
-        const postMaterial = new THREE.MeshLambertMaterial({ color: 0xC0C0C0 }); // Светло-серебристый
-        const post = new THREE.Mesh(postGeometry, postMaterial);
-        post.position.set(panelX, 0.759, panelZ);
-        post.castShadow = true;
-        fenceGroup.add(post);
-      }
+    const corners = [min, new THREE.Vector2(max.x, min.y), max, new THREE.Vector2(min.x, max.y)];
+    const rotations = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+    const sides = corners.map((start, index) => {
+      const end = corners[(index + 1) % corners.length];
+      const length = start.distanceTo(end);
+      return { start, end, length, rotation: rotations[index], count: Math.ceil(length / panelWidth) };
     });
+    const count = sides.reduce((total, side) => total + side.count, 0);
+    const concrete = new THREE.MeshLambertMaterial({ map: fenceConcreteTexture() });
+    const trim = new THREE.MeshLambertMaterial({ color: 0xc0c0c0 });
+    const panels = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1.242, 0.2), concrete, count);
+    const beams = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.3, 0.3), trim, count);
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 1.518, 0.3), trim, count);
+    panels.name = 'fence-panels';
+    panels.receiveShadow = true;
 
-    fenceGroup.name = 'fence';
-    this.scene.add(fenceGroup);
-    if (this.assetDebugMode) {
-      this.registerDebugAsset('fence', 'Забор', fenceGroup);
+    const center = new THREE.Vector2();
+    const placement = new THREE.Object3D();
+    let index = 0;
+    for (const side of sides) {
+      const width = keepKindergartenSpacing ? panelWidth : side.length / side.count;
+      for (let i = 0; i < side.count; i++) {
+        const t = keepKindergartenSpacing ? i / Math.max(1, side.count - 1) : (i + 0.5) / side.count;
+        center.lerpVectors(side.start, side.end, t);
+        placement.rotation.y = side.rotation;
+        placement.scale.set(width, 1, 1);
+        placement.position.set(center.x, 0.621, center.y);
+        placement.updateMatrix();
+        panels.setMatrixAt(index, placement.matrix);
+
+        placement.position.y = 1.3455;
+        placement.updateMatrix();
+        beams.setMatrixAt(index, placement.matrix);
+
+        placement.rotation.y = 0;
+        placement.scale.x = 1;
+        placement.position.y = 0.759;
+        placement.updateMatrix();
+        posts.setMatrixAt(index, placement.matrix);
+        index++;
+      }
     }
+    for (const batch of [panels, beams, posts]) {
+      batch.instanceMatrix.needsUpdate = true;
+      batch.castShadow = true;
+      fence.add(batch);
+    }
+    return fence;
   }
 
   private createKindergarten(): void {

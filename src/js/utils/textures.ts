@@ -401,6 +401,34 @@ export function panelWallTexture(finish: 'neutral' | 'warm' = 'neutral'): THREE.
   });
 }
 
+export function schoolBrickTexture(): THREE.CanvasTexture {
+  return cached('schoolBrick', random => {
+    const brickWidth = 64;
+    const courseHeight = 20;
+    const columns = 6;
+    const courses = 12;
+    const width = brickWidth * columns;
+    const height = courseHeight * courses;
+    const { canvas, ctx } = makeCanvas(width, height);
+    fill(ctx, width, height, [156, 142, 120]);
+
+    for (let row = 0; row < courses; row++) {
+      const tones = Array.from({ length: columns }, () => Math.round((random() - 0.5) * 32));
+      for (let col = -1; col < columns; col++) {
+        const variation = tones[(col + columns) % columns];
+        const x = (col + (row % 2) / 2) * brickWidth + 1;
+        const y = row * courseHeight + 1;
+        ctx.fillStyle = `rgb(${190 + variation},${170 + variation},${143 + variation})`;
+        ctx.fillRect(x, y, brickWidth - 2, courseHeight - 2);
+        ctx.fillStyle = 'rgba(255,250,230,0.14)';
+        ctx.fillRect(x, y, brickWidth - 2, 2);
+      }
+    }
+    addNoise(ctx, width, height, 7, random);
+    return toTexture(canvas);
+  });
+}
+
 export function salonSignTexture(): THREE.CanvasTexture {
   return cached('salonSign', () => {
     const { canvas, ctx } = makeCanvas(256, 288);

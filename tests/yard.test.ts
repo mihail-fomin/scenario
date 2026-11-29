@@ -266,3 +266,71 @@ describe('Пятиэтажки', () => {
     expect(bounds.min.y).toBeLessThan(0.08);
   });
 });
+
+describe('Школа за домом с «Любавой»', () => {
+  it('сохраняет план корпусов, свободный двор и границы бетонных оград', () => {
+    const scene = new THREE.Scene();
+    const register = vi.fn();
+    new SceneBuildings(scene, register).buildAll();
+    new SceneDecor(scene);
+    scene.updateMatrixWorld(true);
+
+    const school = scene.getObjectByName('academic-lyceum');
+    const house = scene.getObjectByName('lenina-124/2');
+    const schoolFence = school?.getObjectByName('school-fence');
+    const road = scene.getObjectByName('decor-road');
+    const kindergartenPanels = scene.getObjectByName('fence')?.getObjectByName('fence-panels');
+    if (!school || !house || !schoolFence || !road || !(kindergartenPanels instanceof THREE.InstancedMesh)) {
+      throw new Error('Школа, дом, дорога или одна из оград отсутствует в сцене');
+    }
+    expect(register).toHaveBeenCalledWith('academic-lyceum', 'Академический лицей', school);
+    expect(school.position.toArray()).toEqual([128, 0, -44]);
+
+    const fenceBounds = new THREE.Box3().setFromObject(schoolFence);
+    expect(fenceBounds.min.x).toBeGreaterThan(new THREE.Box3().setFromObject(house).max.x);
+    expect(fenceBounds.intersectsBox(new THREE.Box3().setFromObject(road))).toBe(false);
+    const towardHouse = new THREE.Vector3().subVectors(house.position, school.position).normalize();
+    expect(new THREE.Vector3(0, 0, 1).transformDirection(school.matrixWorld).dot(towardHouse)).toBeGreaterThan(0.9);
+    const schoolPanels = schoolFence.getObjectByName('fence-panels');
+    expect(schoolPanels).toBeInstanceOf(THREE.InstancedMesh);
+    expect((schoolPanels as THREE.InstancedMesh).count).toBe(350);
+
+    const schoolBlocks = [
+      ['school-main', 0, 0, 84, 16, 3],
+      ['school-east-wing', 33, -38.5, 18, 61, 3],
+      ['school-rear-block', -14, -66, 39, 29, 2],
+      ['school-courtyard-block', -13, -29, 38, 28, 2],
+      ['school-east-link', 15, -50, 21, 12, 1],
+      ['school-west-link', -28, -48, 8, 13, 1]
+    ] as const;
+    for (const [name, x, z, width, depth, floors] of schoolBlocks) {
+      const block = school.getObjectByName(name);
+      if (!block) throw new Error(`Отсутствует корпус ${name}`);
+      expect(block.position.toArray()).toEqual([x, 0, z]);
+      const bounds = new THREE.Box3().setFromObject(block);
+      const size = bounds.getSize(new THREE.Vector3());
+      expect(size.x).toBeCloseTo(depth);
+      expect(size.z).toBeCloseTo(width);
+      expect(size.y).toBeCloseTo(floors * 3.2 + 1.29);
+      expect(bounds.min.x).toBeGreaterThan(fenceBounds.min.x);
+      expect(bounds.max.x).toBeLessThan(fenceBounds.max.x);
+      expect(bounds.min.z).toBeGreaterThan(fenceBounds.min.z);
+      expect(bounds.max.z).toBeLessThan(fenceBounds.max.z);
+    }
+
+    const courtyard = new THREE.Raycaster(school.localToWorld(new THREE.Vector3(13, 20, -26)), new THREE.Vector3(0, -1, 0));
+    expect(courtyard.intersectObject(school, true)).toHaveLength(0);
+
+    expect(kindergartenPanels.count).toBe(192);
+    const centers = new THREE.Box2();
+    const instance = new THREE.Matrix4();
+    const center = new THREE.Vector3();
+    for (let index = 0; index < kindergartenPanels.count; index++) {
+      kindergartenPanels.getMatrixAt(index, instance);
+      center.setFromMatrixPosition(instance);
+      centers.expandByPoint(new THREE.Vector2(center.x, center.z));
+    }
+    expect(centers.min.toArray()).toEqual([-36, -78]);
+    expect(centers.max.toArray()).toEqual([36, -6]);
+  });
+});
