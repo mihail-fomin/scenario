@@ -401,6 +401,47 @@ export function panelWallTexture(finish: 'neutral' | 'warm' = 'neutral'): THREE.
   });
 }
 
+export function brezhnevkaTileTexture(): THREE.CanvasTexture {
+  return cached('brezhnevkaTile', random => {
+    const columns = 32;
+    const courses = 24;
+    const tileSize = 12;
+    const width = columns * tileSize;
+    const height = courses * tileSize;
+    const { canvas, ctx } = makeCanvas(width, height);
+    fill(ctx, width, height, [170, 153, 129]);
+    for (let row = 0; row < courses; row++) {
+      for (let col = 0; col < columns; col++) {
+        const variation = Math.round((random() - 0.5) * 24);
+        ctx.fillStyle = `rgb(${198 + variation},${181 + variation},${155 + variation})`;
+        ctx.fillRect(col * tileSize + 1, row * tileSize + 1, tileSize - 1, tileSize - 1);
+      }
+    }
+    addNoise(ctx, width, height, 6, random);
+    ctx.fillStyle = 'rgba(95,80,67,0.38)';
+    ctx.fillRect(0, 0, 2, height);
+    ctx.fillRect(0, 0, width, 2);
+    return toTexture(canvas);
+  });
+}
+
+export function brezhnevkaBalconyTexture(): THREE.CanvasTexture {
+  return cached('brezhnevkaBalcony', random => {
+    const width = 192;
+    const height = 64;
+    const { canvas, ctx } = makeCanvas(width, height);
+    fill(ctx, width, height, [220, 217, 210]);
+    for (let x = 0; x < width; x += 8) {
+      ctx.fillStyle = 'rgba(70,66,60,0.28)';
+      ctx.fillRect(x, 0, 2, height);
+      ctx.fillStyle = 'rgba(255,249,232,0.24)';
+      ctx.fillRect(x + 2, 0, 1, height);
+    }
+    addNoise(ctx, width, height, 8, random);
+    return toTexture(canvas);
+  });
+}
+
 export function schoolBrickTexture(): THREE.CanvasTexture {
   return cached('schoolBrick', random => {
     const brickWidth = 64;

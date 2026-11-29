@@ -1,42 +1,14 @@
 import * as THREE from 'three';
 import { Window } from '../classes/Window.js';
 import { applyBoxWorldUV, panelWallTexture, roofTexture, salonSignTexture } from '../utils/textures.js';
-
-type Dimensions = [number, number, number];
-type AddBox = (size: Dimensions, position: Dimensions, material: THREE.Material, pitch?: number) => void;
+import { addInstancedBoxes as addDetails } from '../utils/instancedBoxes.js';
+import type { AddBox, BoxSize } from '../utils/instancedBoxes.js';
 
 const FLOOR_COUNT = 5;
 const FLOOR_HEIGHT = 2.8;
 const BASE_HEIGHT = 0.96;
 const ENTRANCE_WIDTH = 22;
 const DEPTH = 12;
-
-/** Instancing keeps the repetitive window frames and railings out of the draw-call count. */
-function addDetails(group: THREE.Group, draw: (box: AddBox) => void): void {
-  const parts = new Map<THREE.Material, THREE.Matrix4[]>();
-  const placement = new THREE.Object3D();
-  draw((size, position, material, pitch = 0) => {
-    placement.scale.set(...size);
-    placement.position.set(...position);
-    placement.rotation.x = pitch;
-    placement.updateMatrix();
-    let instances = parts.get(material);
-    if (!instances) {
-      instances = [];
-      parts.set(material, instances);
-    }
-    instances.push(placement.matrix.clone());
-  });
-
-  const geometry = new THREE.BoxGeometry(1, 1, 1);
-  for (const [material, matrices] of parts) {
-    const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
-    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-}
 
 export function buildKhrushchevHouse(entrances: number, withSalon: boolean): THREE.Group {
   const house = new THREE.Group();
@@ -53,7 +25,7 @@ export function buildKhrushchevHouse(entrances: number, withSalon: boolean): THR
   const entranceDoor = new THREE.MeshLambertMaterial({ color: 0x55483e });
   const balconyPanels = [0x85856c, 0xd5d0bb, 0x8a6951, 0x9ba6a0].map(color => new THREE.MeshLambertMaterial({ color }));
 
-  const shell = (size: Dimensions, y: number, material: THREE.Material, tile: [number, number]): void => {
+  const shell = (size: BoxSize, y: number, material: THREE.Material, tile: [number, number]): void => {
     const mesh = new THREE.Mesh(applyBoxWorldUV(new THREE.BoxGeometry(...size), ...tile), material);
     mesh.position.y = y;
     mesh.castShadow = mesh.receiveShadow = true;

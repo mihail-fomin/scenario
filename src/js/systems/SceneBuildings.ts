@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Window } from '../classes/Window.js';
+import { buildBrezhnevka } from './Brezhnevka.js';
+import type { BrezhnevkaOptions } from './Brezhnevka.js';
 import { buildGroceryStore } from './GroceryStore.js';
 import { buildKhrushchevHouse } from './KhrushchevHouse.js';
 import { buildSchool } from './School.js';
@@ -47,9 +49,9 @@ export class SceneBuildings {
     this.createPanelHouse(9, 3, { x: -50, z: 60 }, Math.PI, { id: 'house-9-3-sw', label: 'Дом 9×3 (юг-зап)' });
     this.createPanelHouse(9, 6, { x: -77, z: 132 }, Math.PI / 2, { id: 'house-9-6-s', label: 'Дом 9×6 (юг)' });
     this.createPanelHouse(5, 6, { x: 40, z: 140 }, -Math.PI / 2, { id: 'house-5-6-s', label: 'Дом 5×6 (юг)' });
-    this.createPanelHouse(9, 4, { x: 0, z: 240 }, Math.PI, { id: 'lenina-128', label: 'Ленина 128' });
-    this.createPanelHouse(9, 4, { x: 120, z: 220 }, Math.PI, { id: 'lenina-124', label: 'Ленина 124' });
-    this.createPanelHouse(9, 4, { x: 230, z: 240 }, Math.PI, { id: 'lenina-122', label: 'Ленина 122' });
+    this.createPanelHouse(9, 4, { x: 0, z: 240 }, Math.PI, { id: 'lenina-128', label: 'Ленина 128', brezhnevka: { storefronts: true } });
+    this.createPanelHouse(9, 4, { x: 120, z: 220 }, Math.PI, { id: 'lenina-124', label: 'Ленина 124', brezhnevka: { storefronts: true } });
+    this.createPanelHouse(9, 4, { x: 230, z: 240 }, Math.PI, { id: 'lenina-122', label: 'Ленина 122', brezhnevka: { storefronts: true } });
     this.createPanelHouse(16, 1, { x: -80, z: 30 }, Math.PI, { id: 'zavenyagina-4', label: 'Завенягина 4' });
     this.createSchool();
 
@@ -228,11 +230,12 @@ export class SceneBuildings {
     entrances: number,
     position: { x: number, z: number } = { x: 0, z: 0 },
     rotation: number = 0,
-    debugMeta?: { id: string; label: string }
+    debugMeta?: { id: string; label: string; brezhnevka?: BrezhnevkaOptions }
   ): void {
-    const houseGroup = floors === 5
-      ? buildKhrushchevHouse(entrances, debugMeta?.id === 'lenina-124/2')
-      : this.buildPanelHouse(floors, entrances);
+    let houseGroup: THREE.Group;
+    if (floors === 9) houseGroup = buildBrezhnevka(entrances, debugMeta?.brezhnevka);
+    else if (floors === 5) houseGroup = buildKhrushchevHouse(entrances, debugMeta?.id === 'lenina-124/2');
+    else houseGroup = this.buildPanelHouse(floors, entrances);
     if (debugMeta) houseGroup.name = debugMeta.id;
     houseGroup.rotation.y = rotation;
     houseGroup.position.set(position.x, 0, position.z);

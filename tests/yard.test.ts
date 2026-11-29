@@ -302,6 +302,46 @@ describe('Пятиэтажки', () => {
   });
 });
 
+describe('Девятиэтажные брежневки', () => {
+  it('сохраняет положение шести домов и остекляет оба торца каждой девятиэтажки', () => {
+    const scene = new THREE.Scene();
+    new SceneBuildings(scene).buildAll();
+    scene.updateMatrixWorld(true);
+    const buildings = [
+      ['house-9-5-nw', -55, -30, -Math.PI / 2],
+      ['house-9-3-sw', -50, 60, Math.PI],
+      ['house-9-6-s', -77, 132, Math.PI / 2],
+      ['lenina-128', 0, 240, Math.PI],
+      ['lenina-124', 120, 220, Math.PI],
+      ['lenina-122', 230, 240, Math.PI]
+    ] as const;
+    expect(scene.getObjectByName('lenina-128/2')).toBeUndefined();
+    expect(scene.getObjectsByProperty('name', 'brezhnevka-glazed-end')).toHaveLength(2 * buildings.length);
+    for (const [id, x, z, yaw] of buildings) {
+      const house = scene.getObjectByName(id);
+      if (!house) throw new Error(`Отсутствует дом ${id}`);
+      expect(house.position.toArray()).toEqual([x, 0, z]);
+      expect(house.rotation.y).toBe(yaw);
+      const facade = house.getObjectByName('brezhnevka-street');
+      expect(facade?.children.some(part => part instanceof THREE.InstancedMesh)).toBe(true);
+      const ends = house.getObjectsByProperty('name', 'brezhnevka-glazed-end');
+      expect(ends).toHaveLength(2);
+      expect(ends[0].position.x).toBeLessThan(0);
+      expect(ends[1].position.x).toBeGreaterThan(0);
+      for (const end of ends) {
+        const inward = new THREE.Vector3(0, 0, -1).transformDirection(end.matrixWorld);
+        for (let floor = 0; floor < 9; floor++) {
+          for (const loggiaX of [-2.91, 2.91]) {
+            const origin = end.localToWorld(new THREE.Vector3(loggiaX, floor * 3 + 1.79, 2));
+            const ray = new THREE.Raycaster(origin, inward, 0, 1.6);
+            expect(ray.intersectObject(end, true).length).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+  });
+});
+
 describe('Школа за домом с «Любавой»', () => {
   it('сохраняет план корпусов, свободный двор и границы бетонных оград', () => {
     const scene = new THREE.Scene();
