@@ -23,6 +23,8 @@ import type { Object3D } from 'three';
 
 import { Dialogue, CharacterInterface, DialogueSystemInterface, TTSInterface, SceneManagerInterface, UIManagerInterface, DialogueSetManagerInterface } from '@/types/index';
 
+const ARRIVAL_SHOT_MS = 2200;
+
 export class App {
   private sceneManager: SceneManager;
   private uiManager: UIManagerInterface;
@@ -276,11 +278,9 @@ export class App {
       this.director.followWalk();
       await this.stage.goTo(location);
       if (run !== this.playback.current) return;
-      this.director.establish(2.4);
-    } else {
-      this.director.reset();
     }
-    this.playback.after(run, needWalk ? 1800 : 300, () => this.dialogueSystem?.start());
+    this.director.establish();
+    this.playback.after(run, ARRIVAL_SHOT_MS, () => this.dialogueSystem?.start());
   }
   
   public start(): void {

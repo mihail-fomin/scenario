@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import { CameraDirector } from '../src/js/systems/CameraDirector';
 import { StageManager } from '../src/js/systems/StageManager';
 import { LOCATIONS } from '../src/js/data/stages';
-import type { CameraController, CameraShot } from '../src/js/systems/CameraController';
+import { CameraController } from '../src/js/systems/CameraController';
+import type { CameraShot } from '../src/js/systems/CameraController';
 import type { CharacterInterface } from '../src/types/index';
 
 function fakeCharacter(x: number, z: number): CharacterInterface {
@@ -12,7 +13,7 @@ function fakeCharacter(x: number, z: number): CharacterInterface {
   return {
     group,
     walkTo: () => undefined,
-    teleportTo: () => undefined,
+    teleportTo: (x: number, z: number) => group.position.set(x, 0, z),
     isMoving: () => false,
     faceTowards: () => undefined,
     lookAtCharacter: () => undefined,
@@ -31,7 +32,70 @@ function setup() {
   return { chars, director, getShot: (): CameraShot => shot as CameraShot };
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('CameraDirector', () => {
+  it.each(Object.values(LOCATIONS))('$label помещает персонажей и предмет в кадр прибытия', async location => {
+    vi.stubGlobal('document', new EventTarget());
+    const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 400);
+    const controller = new CameraController(camera);
+    const chars = [fakeCharacter(0, 0), fakeCharacter(0, 0), fakeCharacter(0, 0)];
+    const stage = new StageManager(chars);
+    const director = new CameraDirector(controller, chars, stage);
+    await stage.goTo(location, true);
+
+    const view = location.arrivalView;
+    if (!view) throw new Error(`Отсутствует ракурс для ${location.id}`);
+    const subject = new THREE.Vector3(...view.subject);
+    const points = [subject, ...chars.flatMap(character => [
+      character.group.position,
+      character.getHeadPosition(new THREE.Vector3())
+    ])];
+
+    for (const aspect of [16 / 9, 390 / 844]) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      director.establish();
+      director.update(0.016);
+      controller.update(16);
+      camera.updateMatrixWorld();
+      expect(camera.position.distanceTo(new THREE.Vector3(...view.camera))).toBeLessThan(0.001);
+
+      for (const point of points) {
+        const projected = point.clone().project(camera);
+        expect(Math.abs(projected.x)).toBeLessThan(0.95);
+        expect(Math.abs(projected.y)).toBeLessThan(0.95);
+        expect(Math.abs(projected.z)).toBeLessThan(1);
+      }
+    }
+    controller.dispose();
+  });
+
+  it('удерживает ракурс до первой реплики, даже если её запуск задержался', () => {
+    vi.stubGlobal('document', new EventTarget());
+    const camera = new THREE.PerspectiveCamera(70, 16 / 9);
+    const controller = new CameraController(camera);
+    const chars = [fakeCharacter(0, 0)];
+    const stage = new StageManager(chars);
+    const director = new CameraDirector(controller, chars, stage);
+    void stage.goTo(LOCATIONS.salon, true);
+    director.establish();
+    director.update(0.016);
+    controller.update(16);
+    const arrivalPosition = camera.position.clone();
+    director.update(4);
+    controller.update(16);
+    expect(camera.position.distanceTo(arrivalPosition)).toBeLessThan(0.001);
+
+    director.onLine(chars[0], 'Вот и пришли!', 'neutral');
+    for (let i = 0; i < 80; i++) {
+      director.update(0.016);
+      controller.update(16);
+    }
+    expect(camera.position.distanceTo(arrivalPosition)).toBeGreaterThan(1);
+    controller.dispose();
+  });
+
   it('в паузе камера облетает центр сцены', () => {
     const { director, getShot } = setup();
     director.update(0.016);

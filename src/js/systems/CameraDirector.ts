@@ -26,13 +26,17 @@ export class CameraDirector {
   private previousSpeaker: CharacterInterface | null = null;
   private emotion: Emotion = 'neutral';
   private idleAt = 0;
-  private establishTimer = 0;
+  private cutOnArrival = false;
   private clock = 0;
   private inspection: CameraShot | null = null;
 
   private readonly shot: CameraShot = {
     target: new THREE.Vector3(),
     yaw: 0, pitch: 0.3, radius: 10, fov: 70, orbitSpeed: 0, stiffness: 3
+  };
+  private readonly arrivalShot: CameraShot = {
+    target: new THREE.Vector3(),
+    yaw: 0, pitch: 0.2, radius: 18, fixedYaw: true
   };
   private readonly a = new THREE.Vector3();
   private readonly b = new THREE.Vector3();
@@ -49,11 +53,10 @@ export class CameraDirector {
     this.mode = 'follow';
   }
 
-  /** Общий план места после прихода персонажей */
-  public establish(seconds = 3): void {
+  /** Общий план места от прибытия до первой реплики. */
+  public establish(): void {
     this.mode = 'establish';
-    this.establishTimer = seconds;
-    this.side = Math.random() < 0.5 ? -1 : 1;
+    this.cutOnArrival = true;
   }
 
   public onLine(speaker: CharacterInterface, text: string, emotion: Emotion): void {
@@ -84,6 +87,7 @@ export class CameraDirector {
     this.previousSpeaker = null;
     this.lineCounter = 0;
     this.idleAt = 0;
+    this.cutOnArrival = false;
     this.inspection = null;
   }
 
@@ -103,20 +107,16 @@ export class CameraDirector {
     this.clock += dtSec;
 
     if (this.mode === 'establish') {
-      this.establishTimer -= dtSec;
-      if (this.establishTimer <= 0) this.mode = 'idle';
+      this.computeEstablish();
+      this.controller.setShot(this.arrivalShot, this.cutOnArrival);
+      this.cutOnArrival = false;
+      return;
     }
     if (this.mode === 'line' && this.idleAt > 0 && this.clock >= this.idleAt) {
       this.mode = 'idle';
     }
-    // Если режиссёр был в режиме прогулки, а все уже пришли — общий план
-    if (this.mode === 'follow' && !this.stage.isWalking()) {
-      this.establish(3);
-    }
-
     switch (this.mode) {
       case 'follow': this.computeFollow(); break;
-      case 'establish': this.computeEstablish(); break;
       case 'line': this.computeLine(dtSec); break;
       default: this.computeIdle(); break;
     }
@@ -146,11 +146,26 @@ export class CameraDirector {
   }
 
   private computeEstablish(): void {
-    // Показываем место: цель — между компанией и интересным объектом
-    const c = this.stage.getCenter();
-    const look = this.stage.getLookAt();
-    this.a.set((c.x + look.x) / 2, 2.2, (c.z + look.z) / 2);
-    this.set(this.a, this.backYaw() + 0.55 * this.side, 0.2, 18, 62, 0.04, 1.6);
+    const shot = this.arrivalShot;
+    const view = this.stage.getLocation().arrivalView;
+    if (view) {
+      this.stage.getGroupCentroid(shot.target).setY(1.2);
+      shot.target.lerp(this.a.set(...view.subject), 0.53);
+      const offset = this.b.set(...view.camera).sub(shot.target);
+      shot.yaw = Math.atan2(offset.x, offset.z);
+      shot.pitch = Math.atan2(offset.y, Math.hypot(offset.x, offset.z));
+      shot.radius = offset.length();
+    } else {
+      shot.target.copy(this.stage.getCenter()).lerp(this.stage.getLookAt(), 0.5).setY(2.2);
+      shot.yaw = this.backYaw() + 0.55;
+      shot.pitch = 0.2;
+      shot.radius = 18;
+    }
+
+    // Сохраняем достаточную ширину кадра в портретной ориентации.
+    const aspect = this.controller.getCamera().aspect;
+    const verticalFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(22)) / aspect));
+    shot.fov = Math.max(47, verticalFov);
   }
 
   private computeFollow(): void {

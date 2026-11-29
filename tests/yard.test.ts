@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { ALL_DIALOGUE_SETS } from '../src/js/data';
 import { lyubavaDialogueSet } from '../src/js/data/lyubavaDialogue';
-import { getLocationForDialogue } from '../src/js/data/stages';
+import { getLocationForDialogue, LOCATIONS } from '../src/js/data/stages';
 import { FOOTBALL_SPOT, STORY_SPOTS } from '../src/js/data/yard';
 import { DialoguePlayback } from '../src/js/systems/DialoguePlayback';
 import { BALL_START, FOOTBALL_ATTEMPTS, FootballRound, GOAL_X, SCORING_HALF_WIDTH, isGoal } from '../src/js/systems/FootballRound';
@@ -30,6 +30,19 @@ afterEach(() => {
 function fakeSpeech() {
   vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
   return { getIsSupported: () => true, speak: vi.fn<TTSInterface['speak']>(), stop: vi.fn() };
+}
+
+function buildYardForPicking(): THREE.Scene {
+  vi.spyOn(Math, 'random').mockReturnValue(0.4);
+  const scene = new THREE.Scene();
+  new SceneBuildings(scene).buildAll();
+  new SceneDecor(scene);
+  const draw = () => undefined;
+  const context = { fillRect: draw, strokeRect: draw, fillText: draw, translate: draw, rotate: draw, save: draw, clearRect: draw, restore: draw };
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+  createYardProps(scene);
+  scene.updateMatrixWorld(true);
+  return scene;
 }
 
 describe('Футбольный раунд', () => {
@@ -188,15 +201,7 @@ describe('Выбор предмета в сцене', () => {
   });
 
   it('видит сюжетные предметы с заданных ракурсов в собранном дворе', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.4);
-    const scene = new THREE.Scene();
-    new SceneBuildings(scene).buildAll();
-    new SceneDecor(scene);
-    const draw = () => undefined;
-    const context = { fillRect: draw, strokeRect: draw, fillText: draw, translate: draw, rotate: draw, save: draw, clearRect: draw, restore: draw };
-    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
-    createYardProps(scene);
-    scene.updateMatrixWorld(true);
+    const scene = buildYardForPicking();
     const camera = new THREE.PerspectiveCamera(60, 390 / 844, 0.3, 400);
     const raycaster = new THREE.Raycaster();
     for (const spot of STORY_SPOTS) {
@@ -209,6 +214,29 @@ describe('Выбор предмета в сцене', () => {
       camera.updateMatrixWorld();
       raycaster.setFromCamera(new THREE.Vector2(), camera);
       expect(findInteraction(raycaster.intersectObjects(scene.children))?.info.id, spot.label).toBe(spot.id);
+    }
+  });
+
+  it('с ракурса прибытия предмет разговора открыт в собранном дворе', () => {
+    const scene = buildYardForPicking();
+    const solids: THREE.Mesh[] = [];
+    scene.traverseVisible(object => {
+      if (object instanceof THREE.Mesh && !object.userData.ignorePicking) solids.push(object);
+    });
+
+    for (const location of Object.values(LOCATIONS)) {
+      const view = location.arrivalView;
+      if (!view) throw new Error(`Отсутствует ракурс для ${location.id}`);
+      const eye = new THREE.Vector3(...view.camera);
+      const offset = new THREE.Vector3(...view.subject).sub(eye);
+      const distance = offset.length();
+      const ray = new THREE.Raycaster(eye, offset.normalize(), 0, distance - 0.035);
+      const blocked = ray.intersectObjects(solids, false).some(({ object, face }) => {
+        const { material } = object as THREE.Mesh;
+        const surface = Array.isArray(material) ? material[face?.materialIndex ?? 0] : material;
+        return surface?.visible && (!surface.transparent || surface.opacity >= 0.75);
+      });
+      expect(blocked, location.label).toBe(false);
     }
   });
 

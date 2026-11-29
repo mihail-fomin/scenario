@@ -27,7 +27,7 @@ export interface CameraControllerInterface {
   setTargetPosition(position: THREE.Vector3): void;
   setAssetDebugMode(enabled: boolean): void;
   focusOnTarget(position: THREE.Vector3, height?: number, radius?: number): void;
-  setShot(shot: CameraShot | null): void;
+  setShot(shot: CameraShot | null, cut?: boolean): void;
   getTarget(): THREE.Vector3;
   isUserControlling(): boolean;
   getCamera(): THREE.Camera;
@@ -68,6 +68,7 @@ export class CameraController implements CameraControllerInterface {
   private desFov: number;
 
   private shot: CameraShot | null = null;
+  private cutPending = false;
   private orbitOffset = 0;
   private heightOffset = 0;
   private readonly baseFov: number;
@@ -119,9 +120,10 @@ export class CameraController implements CameraControllerInterface {
 
   // ------------------------------------------------------------------ API
 
-  public setShot(shot: CameraShot | null): void {
-    if (shot?.fixedYaw && shot !== this.shot) this.disableManualControl();
+  public setShot(shot: CameraShot | null, cut = false): void {
+    if (shot && (cut || (shot.fixedYaw && shot !== this.shot))) this.disableManualControl();
     this.shot = shot;
+    this.cutPending = cut;
   }
 
   public getTarget(): THREE.Vector3 {
@@ -407,7 +409,9 @@ export class CameraController implements CameraControllerInterface {
     }
 
     // Экспоненциальное сглаживание — не зависит от частоты кадров
-    const k = 1 - Math.exp(-stiffness * dt);
+    const cut = this.cutPending && !this.userActive;
+    this.cutPending = false;
+    const k = cut ? 1 : 1 - Math.exp(-stiffness * dt);
     const kFast = 1 - Math.exp(-Math.max(stiffness, 8) * dt);
 
     this.curTarget.lerp(this.desTarget, this.assetDebugMode ? kFast : k);
@@ -451,7 +455,7 @@ export class CameraController implements CameraControllerInterface {
     if (this.keysPressed.has('KeyE')) this.desTarget.y += speed;
   }
 
-  public getCamera(): THREE.Camera {
+  public getCamera(): THREE.PerspectiveCamera {
     return this.camera;
   }
 
