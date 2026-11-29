@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Window } from '../classes/Window.js';
+import { buildGroceryStore } from './GroceryStore.js';
+import { buildKhrushchevHouse } from './KhrushchevHouse.js';
 import {
   stuccoTexture, fenceConcreteTexture, panelWallTexture, roofTexture, applyBoxWorldUV
 } from '../utils/textures.js';
@@ -28,11 +30,15 @@ export class SceneBuildings {
     this.createKindergarten();
 
     // Продуктовый магазин
-    this.createGroceryStore({ x: 30, z: 69 }, 0, { id: 'grocery-store', label: 'Продуктовый магазин' });
+    const groceryStore = buildGroceryStore();
+    groceryStore.name = 'grocery-store';
+    groceryStore.position.set(30, 0, 69);
+    this.scene.add(groceryStore);
+    this.registerDebugAsset(groceryStore.name, 'Продуктовый магазин', groceryStore);
 
     // Панельные дома: этажи, подъезды, позиция, поворот
     this.createPanelHouse(9, 5, { x: -55, z: -30 }, -Math.PI / 2, { id: 'house-9-5-nw', label: 'Дом 9×5 (сев-зап)' });
-    this.createPanelHouse(5, 5, { x: 60, z: -20 }, -Math.PI / 2, { id: 'house-5-5-ne', label: 'Дом 5×5 (сев-вост)' });
+    this.createPanelHouse(5, 5, { x: 60, z: -20 }, -Math.PI / 2, { id: 'lenina-124/2', label: 'Ленина-124/2' });
     this.createPanelHouse(9, 3, { x: -50, z: 60 }, Math.PI, { id: 'house-9-3-sw', label: 'Дом 9×3 (юг-зап)' });
     this.createPanelHouse(9, 6, { x: -77, z: 132 }, Math.PI / 2, { id: 'house-9-6-s', label: 'Дом 9×6 (юг)' });
     this.createPanelHouse(5, 6, { x: 40, z: 140 }, -Math.PI / 2, { id: 'house-5-6-s', label: 'Дом 5×6 (юг)' });
@@ -188,103 +194,6 @@ export class SceneBuildings {
     }
   }
 
-  private createGroceryStore(
-    position: { x: number; z: number } = { x: 0, z: 0 },
-    rotation: number = 0,
-    debugMeta?: { id: string; label: string }
-  ): void {
-    const storeGroup = new THREE.Group();
-    if (debugMeta) {
-      storeGroup.name = debugMeta.id;
-    }
-
-    const width = 30;
-    const depth = 10;
-    const height = 6;
-    const porchDepth = 3.5;
-    const porchWidth = 6;
-    const frontZ = -depth / 2;
-
-    const facadeMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
-    const roofMaterial = new THREE.MeshLambertMaterial({ color: 0x6B7280 });
-    const porchMaterial = new THREE.MeshLambertMaterial({ color: 0xB8B8B8 });
-    const doorMaterial = new THREE.MeshLambertMaterial({ color: 0x5C3D2E });
-
-    const addBox = (
-      w: number, h: number, d: number,
-      x: number, y: number, z: number,
-      material: THREE.Material,
-      castShadow = true
-    ): THREE.Mesh => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = castShadow;
-      mesh.receiveShadow = true;
-      storeGroup.add(mesh);
-      return mesh;
-    };
-
-    // Основной корпус
-    addBox(width, height, depth, 0, height / 2, 0, facadeMaterial);
-
-    // Плоская крыша с небольшым свесом
-    addBox(width + 0.8, 0.25, depth + 0.6, 0, height + 0.125, 0, roofMaterial);
-
-    // Боковые стены (чуть темнее для объёма)
-    const sideMaterial = new THREE.MeshLambertMaterial({ color: 0xF0F0F0 });
-    addBox(0.2, height, depth, -width / 2 - 0.1, height / 2, 0, sideMaterial);
-    addBox(0.2, height, depth, width / 2 + 0.1, height / 2, 0, sideMaterial);
-
-    // --- Крыльцо ---
-    const porchCenterZ = frontZ - porchDepth / 2 - 0.1;
-    const porchPlatformY = 1.3;
-
-    // Площадка крыльца
-    addBox(porchWidth, 0.12, porchDepth, 0, porchPlatformY, porchCenterZ, porchMaterial);
-
-    // Ступени: от земли к крыльцу
-    const stepCount = 8;
-    const stepDepth = 0.35;
-    const stepHeight = 0.15;
-    const stepsFarZ = porchCenterZ - porchDepth / 2 - stepDepth / 2 - (stepCount - 1) * stepDepth;
-    for (let i = 0; i < stepCount; i++) {
-      const stepZ = stepsFarZ + i * stepDepth;
-      const stepY = stepHeight / 2 + i * stepHeight;
-      addBox(porchWidth - 0.4, stepHeight, stepDepth, 0, stepY, stepZ, porchMaterial);
-    }
-
-    // Поручни крыльца
-    const railingMaterial = new THREE.MeshLambertMaterial({ color: 0x909090 });
-    addBox(porchWidth, 0.08, 0.08, 0, porchPlatformY + 0.5, porchCenterZ + porchDepth / 2 - 0.1, railingMaterial);
-    addBox(0.08, 0.5, porchDepth, -porchWidth / 2 + 0.04, porchPlatformY + 0.3, porchCenterZ, railingMaterial);
-    addBox(0.08, 0.5, porchDepth, porchWidth / 2 - 0.04, porchPlatformY + 0.3, porchCenterZ, railingMaterial);
-
-    // Козырёк над крыльцом
-    const canopyZ = porchCenterZ;
-    addBox(porchWidth + 0.6, 0.12, porchDepth + 0.4, 0, height - 0.6, canopyZ, roofMaterial);
-
-    // Столбы козырька
-    const postGeometry = new THREE.CylinderGeometry(0.1, 0.12, height - 1.2, 8);
-    const postMat = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
-    for (const postX of [-porchWidth / 2 + 0.2, porchWidth / 2 - 0.2]) {
-      const post = new THREE.Mesh(postGeometry, postMat);
-      post.position.set(postX, (height - 1.2) / 2 + 0.3, canopyZ);
-      post.castShadow = true;
-      storeGroup.add(post);
-    }
-
-    // Дверь на крыльце
-    addBox(1.4, 2.3, 0.12, 0, porchPlatformY + 1.15, frontZ - 0.2, doorMaterial);
-
-    storeGroup.rotation.y = rotation;
-    storeGroup.position.set(position.x, 0, position.z);
-    this.scene.add(storeGroup);
-
-    if (this.assetDebugMode && debugMeta) {
-      this.registerDebugAsset(debugMeta.id, debugMeta.label, storeGroup);
-    }
-  }
-
   private createFloorWindows(
     houseGroup: THREE.Group, 
     floorY: number, 
@@ -337,10 +246,18 @@ export class SceneBuildings {
     rotation: number = 0,
     debugMeta?: { id: string; label: string }
   ): void {
+    const houseGroup = floors === 5
+      ? buildKhrushchevHouse(entrances, debugMeta?.id === 'lenina-124/2')
+      : this.buildPanelHouse(floors, entrances);
+    if (debugMeta) houseGroup.name = debugMeta.id;
+    houseGroup.rotation.y = rotation;
+    houseGroup.position.set(position.x, 0, position.z);
+    this.scene.add(houseGroup);
+    if (debugMeta) this.registerDebugAsset(debugMeta.id, debugMeta.label, houseGroup);
+  }
+
+  private buildPanelHouse(floors: number, entrances: number): THREE.Group {
     const houseGroup = new THREE.Group();
-    if (debugMeta) {
-      houseGroup.name = debugMeta.id;
-    }
 
     // Параметры дома
     const floorHeight = 3; // Высота одного этажа
@@ -450,17 +367,7 @@ export class SceneBuildings {
     roof.receiveShadow = true;
     houseGroup.add(roof);
     
-    // Поворот дома на 90 градусов вокруг своей оси
-    houseGroup.rotation.y = rotation;
-    
-    // Перемещение группы в нужное место после поворота
-    houseGroup.position.set(position.x, 0, position.z);
-
-    this.scene.add(houseGroup);
-
-    if (this.assetDebugMode && debugMeta) {
-      this.registerDebugAsset(debugMeta.id, debugMeta.label, houseGroup);
-    }
+    return houseGroup;
   }
 
   private createSingleVeranda(x: number, z: number): THREE.Group {

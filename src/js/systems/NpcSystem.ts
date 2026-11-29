@@ -25,11 +25,40 @@ export class NpcSystem {
   private wanderers: Wanderer[] = [];
   private chats: ChatPair[] = [];
   private all: Character[] = [];
+  private readonly pedestrians: Character[] = [];
+  private footballSpectator!: Character;
+  private readonly reactions = new Map<Character, number>();
 
   constructor(private scene: THREE.Scene, private camera: THREE.Camera) {
     this.createBenchSitters();
     this.createKids();
     this.createPedestrians();
+    this.footballSpectator = this.spawn('Мальчик у поля', 36.6, 21.05, {
+      scale: 0.62, hair: 'short', hairColor: 0x523b29, pants: 0x37445b
+    }, 0x3b8b9a);
+    this.footballSpectator.faceTowards(42, 23);
+  }
+
+  public react(event: 'shot' | 'bell', position: THREE.Vector3): void {
+    if (event === 'shot') {
+      this.footballSpectator.faceTowards(position.x, position.z);
+      this.footballSpectator.setEmotion('surprised', 1.65);
+      this.reactions.set(this.footballSpectator, 2);
+      return;
+    }
+    let closest: Character | undefined;
+    let distance = 24 ** 2;
+    for (const pedestrian of this.pedestrians) {
+      const d = pedestrian.group.position.distanceToSquared(position);
+      if (d < distance) {
+        closest = pedestrian;
+        distance = d;
+      }
+    }
+    if (!closest) return;
+    closest.lookAtPosition(position);
+    closest.setEmotion('surprised', 1.6);
+    this.reactions.set(closest, 2);
   }
 
   private spawn(name: string, x: number, z: number, look: CharacterAppearance, shirtColor: number): Character {
@@ -87,6 +116,7 @@ export class NpcSystem {
     walkers.forEach((w, i) => {
       const start = w.route[0];
       const c = this.spawn(w.name, start[0], start[1], w.look, w.color);
+      this.pedestrians.push(c);
       this.wanderers.push({ character: c, route: w.route, speed: w.speed, idx: 1, pause: i * 0.7 });
     });
   }
@@ -94,6 +124,15 @@ export class NpcSystem {
   /** @param deltaTimeMs время кадра в миллисекундах */
   public update(deltaTimeMs: number): void {
     const dt = Math.min(deltaTimeMs, 100) / 1000;
+
+    for (const [character, remaining] of this.reactions) {
+      if (remaining > dt) this.reactions.set(character, remaining - dt);
+      else {
+        this.reactions.delete(character);
+        character.lookAtPosition(null);
+        if (character === this.footballSpectator) character.faceTowards(42, 23);
+      }
+    }
 
     for (const w of this.wanderers) {
       if (w.character.isMoving()) continue;

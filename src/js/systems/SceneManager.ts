@@ -9,6 +9,7 @@ import { SceneBuildings } from './SceneBuildings.js';
 import { TimeOfDay } from './TimeOfDay.js';
 import { NpcSystem } from './NpcSystem.js';
 import { SceneInteraction } from './SceneInteraction.js';
+import { createYardProps } from './YardProps.js';
 import { grassTexture, withRepeat, setMaxAnisotropy } from '../utils/textures.js';
 
 export class SceneManager implements SceneManagerInterface {
@@ -36,7 +37,7 @@ export class SceneManager implements SceneManagerInterface {
   private readonly shadowUp = new THREE.Vector3();
   private readonly shadowCenter = new THREE.Vector3();
   
-  constructor() {
+  constructor(private onSwingCreak?: (position: THREE.Vector3) => void) {
     this.assetDebugMode = isAssetDebugMode();
     this.init();
   }
@@ -206,9 +207,10 @@ export class SceneManager implements SceneManagerInterface {
   }
 
   private createEnvironment(): void {
-    // Пол
-    const floorGeometry = new THREE.PlaneGeometry(10000, 10000);
-    const floorMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff, map: withRepeat(grassTexture(), 1250, 1250) });
+    const groundSize = 10000;
+    const grassRepeats = groundSize / 25;
+    const floorGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
+    const floorMaterial = new THREE.MeshLambertMaterial({ map: withRepeat(grassTexture(), grassRepeats, grassRepeats) });
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -223,7 +225,8 @@ export class SceneManager implements SceneManagerInterface {
     // Наполнение двора: дорога, площадки, машины, гаражи и т.д.
     this.decor = new SceneDecor(this.scene, (id, label, group) => {
       if (this.assetDebugMode) this.registerDebugAsset(id, label, group);
-    });
+    }, this.onSwingCreak);
+    createYardProps(this.scene);
 
     // Жители двора: бабушки, дети, прохожие
     this.npcs = new NpcSystem(this.scene, this.camera);
@@ -300,6 +303,14 @@ export class SceneManager implements SceneManagerInterface {
     return this.interaction;
   }
 
+  public getDecor(): SceneDecor | null {
+    return this.decor;
+  }
+
+  public reactToYardEvent(event: 'shot' | 'bell', position: THREE.Vector3): void {
+    this.npcs?.react(event, position);
+  }
+
   public getScene(): THREE.Scene {
     return this.scene;
   }
@@ -331,6 +342,7 @@ export class SceneManager implements SceneManagerInterface {
     
     // Очистка сцены
     this.scene.traverse((object) => {
+      if (object instanceof THREE.InstancedMesh) object.dispose();
       if (object instanceof THREE.Mesh) {
         if (object.geometry) object.geometry.dispose();
         const materials = Array.isArray(object.material) ? object.material : [object.material];

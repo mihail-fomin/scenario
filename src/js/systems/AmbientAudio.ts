@@ -14,6 +14,7 @@ export class AmbientAudio {
   private cricketGain: GainNode | null = null;
   private enabled = false;
   private birdTimer = 0;
+  private readonly forward = new THREE.Vector3();
 
   public isEnabled(): boolean {
     return this.enabled;
@@ -23,11 +24,46 @@ export class AmbientAudio {
     this.enabled = on;
     if (on) {
       if (!this.ctx) this.build();
-      void this.ctx?.resume();
+      void this.ctx?.resume().catch(() => {});
       this.master?.gain.setTargetAtTime(0.9, this.ctx!.currentTime, 0.3);
     } else {
       this.master?.gain.setTargetAtTime(0, this.ctx?.currentTime ?? 0, 0.2);
     }
+  }
+
+  public playCue(cue: 'goal' | 'bell' | 'creak', position: { x: number; y: number; z: number }): void {
+    if (!this.enabled || !this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    const panner = ctx.createPanner();
+    panner.refDistance = 4;
+    panner.rolloffFactor = 0.85;
+    panner.positionX.value = position.x;
+    panner.positionY.value = position.y;
+    panner.positionZ.value = position.z;
+    panner.connect(this.master);
+
+    const notes = cue === 'goal' ? [523, 784, 1047] : cue === 'bell' ? [1350, 1940] : [260];
+    const now = ctx.currentTime;
+    notes.forEach((note, index) => {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + (cue === 'goal' ? index * 0.065 : 0);
+      const end = start + (cue === 'bell' ? 0.38 : 0.2);
+      oscillator.type = cue === 'creak' ? 'triangle' : 'sine';
+      oscillator.frequency.setValueAtTime(note, start);
+      if (cue === 'creak') oscillator.frequency.exponentialRampToValueAtTime(129, end);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(cue === 'goal' ? 0.11 : 0.075, start + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      oscillator.connect(gain).connect(panner);
+      oscillator.start(start);
+      oscillator.stop(end);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        gain.disconnect();
+        if (index === notes.length - 1) panner.disconnect();
+      };
+    });
   }
 
   private noiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -114,9 +150,18 @@ export class AmbientAudio {
     }
   }
 
-  public update(dtSec: number, state: TimeState, cameraPos: THREE.Vector3): void {
+  public update(dtSec: number, state: TimeState, camera: THREE.Camera): void {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
+    const cameraPos = camera.position;
+    const listener = this.ctx.listener;
+    const forward = camera.getWorldDirection(this.forward);
+    listener.positionX.value = cameraPos.x;
+    listener.positionY.value = cameraPos.y;
+    listener.positionZ.value = cameraPos.z;
+    listener.forwardX.value = forward.x;
+    listener.forwardY.value = forward.y;
+    listener.forwardZ.value = forward.z;
 
     // Дорога на z = 45: чем ближе камера, тем громче
     const dist = Math.abs(cameraPos.z - 45);
@@ -132,5 +177,11 @@ export class AmbientAudio {
       this.birdTimer = 1.5 + Math.random() * 4;
       if (Math.random() < day * 0.85) this.chirp();
     }
+  }
+
+  public dispose(): void {
+    void this.ctx?.close().catch(() => {});
+    this.ctx = null;
+    this.master = null;
   }
 }

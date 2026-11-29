@@ -180,11 +180,14 @@ export class TimeOfDay {
   }
 
   /** Плавно «перематывает» время к нужному часу по кратчайшему направлению */
-  public transitionTo(targetHour: number, durationSec = 4): void {
+  public transitionTo(targetHour: number, durationSec = 4): () => void {
     let d = ((targetHour - this.hour) % 24 + 24) % 24;
     if (d > 12) d -= 24;
-    if (Math.abs(d) < 0.05) return;
-    this.transition = { from: this.hour, delta: d, t: 0, duration: Math.max(0.5, durationSec) };
+    const transition = Math.abs(d) >= 0.05 ? { from: this.hour, delta: d, t: 0, duration: Math.max(0.5, durationSec) } : null;
+    this.transition = transition;
+    return () => {
+      if (this.transition === transition) this.transition = null;
+    };
   }
 
   /** hoursPerSecond = 0 — выключить автоматическую смену дня и ночи */

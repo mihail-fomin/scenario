@@ -15,6 +15,7 @@ export interface CameraShot {
   orbitSpeed?: number;
   /** жёсткость сглаживания (больше — быстрее), по умолчанию 3 */
   stiffness?: number;
+  fixedYaw?: boolean;
 }
 
 export interface CameraControllerInterface {
@@ -119,6 +120,7 @@ export class CameraController implements CameraControllerInterface {
   // ------------------------------------------------------------------ API
 
   public setShot(shot: CameraShot | null): void {
+    if (shot?.fixedYaw && shot !== this.shot) this.disableManualControl();
     this.shot = shot;
   }
 
@@ -195,7 +197,7 @@ export class CameraController implements CameraControllerInterface {
 
   /** Событие над интерфейсом (меню, панель времени, кнопки) камеру не трогает */
   private isOverUi(target: EventTarget | null, x: number, y: number): boolean {
-    if (target instanceof HTMLElement && target.closest('#dialogue-selector, #time-panel, #burger-menu, button, input, select')) {
+    if (target instanceof HTMLElement && target.closest('#dialogue-selector, #time-panel, #yard-panel, #burger-menu, button, input, select')) {
       return true;
     }
     const selector = document.getElementById('dialogue-selector');
@@ -384,7 +386,8 @@ export class CameraController implements CameraControllerInterface {
         stiffness = s.stiffness ?? 3;
 
         if (!this.userActive) {
-          this.desYaw = this.curYaw + wrapAngle(s.yaw + this.orbitOffset - this.curYaw);
+          const yaw = s.fixedYaw ? s.yaw : s.yaw + this.orbitOffset;
+          this.desYaw = this.curYaw + wrapAngle(yaw - this.curYaw);
           this.desPitch = s.pitch;
           this.desRadius = s.radius;
           this.desFov = s.fov ?? this.baseFov;

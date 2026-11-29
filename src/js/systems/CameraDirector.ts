@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CameraController, CameraShot } from './CameraController.js';
 import { StageManager } from './StageManager.js';
 import { CharacterInterface, Emotion } from '@/types/index';
+import type { YardSpot } from '../data/yard.js';
 
 type LineShot = 'close' | 'medium' | 'over' | 'two' | 'wide';
 type Mode = 'idle' | 'follow' | 'establish' | 'line';
@@ -27,6 +28,7 @@ export class CameraDirector {
   private idleAt = 0;
   private establishTimer = 0;
   private clock = 0;
+  private inspection: CameraShot | null = null;
 
   private readonly shot: CameraShot = {
     target: new THREE.Vector3(),
@@ -81,6 +83,18 @@ export class CameraDirector {
     this.speaker = null;
     this.previousSpeaker = null;
     this.lineCounter = 0;
+    this.idleAt = 0;
+    this.inspection = null;
+  }
+
+  public inspect(spot: YardSpot | null): void {
+    this.inspection = spot && {
+      ...spot.view,
+      target: new THREE.Vector3(...spot.position),
+      fov: 60,
+      fixedYaw: true,
+      stiffness: 4
+    };
   }
 
   // ------------------------------------------------------------- расчёт
@@ -106,7 +120,7 @@ export class CameraDirector {
       case 'line': this.computeLine(dtSec); break;
       default: this.computeIdle(); break;
     }
-    this.controller.setShot(this.shot);
+    this.controller.setShot(this.mode === 'idle' && this.inspection ? this.inspection : this.shot);
   }
 
   private set(target: THREE.Vector3, yaw: number, pitch: number, radius: number, fov: number, orbit = 0, stiffness = 3): void {

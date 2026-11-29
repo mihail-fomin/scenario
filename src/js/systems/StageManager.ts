@@ -10,6 +10,7 @@ export class StageManager {
   private readonly center = new THREE.Vector3(0, 0, 0);
   private readonly dir = new THREE.Vector2(0, 1);
   private walking = false;
+  private arrived = true;
   private waiters: Array<() => void> = [];
 
   constructor(private characters: CharacterInterface[]) {}
@@ -29,6 +30,20 @@ export class StageManager {
 
   public isWalking(): boolean {
     return this.walking;
+  }
+
+  public isAt(location: StageLocation): boolean {
+    return this.arrived && this.current.id === location.id;
+  }
+
+  public cancelWalk(): void {
+    if (!this.walking) return;
+    for (const character of this.characters) {
+      const { x, z } = character.group.position;
+      character.teleportTo(x, z);
+    }
+    this.getGroupCentroid(this.center);
+    this.finishWalk();
   }
 
   public getLookAt(): THREE.Vector3 {
@@ -67,7 +82,11 @@ export class StageManager {
 
     // Все ли уже на месте?
     this.walking = !instant && this.characters.some(c => c.isMoving());
-    if (!this.walking) return Promise.resolve();
+    this.arrived = !this.walking;
+    if (!this.walking) {
+      this.finishWalk();
+      return Promise.resolve();
+    }
 
     return new Promise<void>((resolve) => {
       this.waiters.push(resolve);
@@ -77,11 +96,16 @@ export class StageManager {
   public update(): void {
     if (!this.walking) return;
     if (this.characters.every(c => !c.isMoving())) {
-      this.walking = false;
-      const list = this.waiters;
-      this.waiters = [];
-      list.forEach(fn => fn());
+      this.arrived = true;
+      this.finishWalk();
     }
+  }
+
+  private finishWalk(): void {
+    this.walking = false;
+    const list = this.waiters;
+    this.waiters = [];
+    list.forEach(resolve => resolve());
   }
 
   /** Центр группы персонажей (для кадра «следуем за ними») */

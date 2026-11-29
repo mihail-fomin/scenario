@@ -12,12 +12,15 @@ body {
     position: relative;
     width: 100vw;
     height: 100vh;
-    touch-action: none; /* Отключаем стандартные жесты браузера для управления камерой */
     -webkit-touch-callout: none; /* Отключаем вызов контекстного меню на iOS */
     -webkit-user-select: none;
     -moz-user-select: none;
     -ms-user-select: none;
     user-select: none;
+}
+
+#canvas-container > canvas {
+    touch-action: none;
 }
 
 #ui {
@@ -593,6 +596,129 @@ button, .dialogue-card {
 }
 
 /* ---------- Панель времени суток ---------- */
+#yard-panel {
+    position: absolute;
+    pointer-events: auto;
+    color: #f3f7f1;
+    background: rgba(12, 22, 24, 0.94);
+    border: 1px solid rgba(197, 226, 205, 0.3);
+    border-radius: 12px;
+}
+
+#yard-panel {
+    box-sizing: border-box;
+    right: 16px;
+    bottom: 16px;
+    width: min(320px, calc(100% - 32px));
+    max-height: min(58dvh, 440px);
+    padding: 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 123;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.yard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.yard-header h2 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.2;
+}
+
+#yard-panel > div:last-child {
+    display: grid;
+    gap: 8px;
+}
+
+#yard-panel button {
+    min-height: 42px;
+    padding: 8px 12px;
+    background: #263935;
+    border: 1px solid #405950;
+    border-radius: 7px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+#yard-panel button:hover {
+    border-color: #a6e19d;
+}
+
+#yard-panel button:focus-visible {
+    outline: 2px solid #b9eca7;
+    outline-offset: 2px;
+}
+
+#yard-panel .yard-close {
+    flex-shrink: 0;
+}
+
+#yard-panel .yard-primary {
+    background: #b0e49b;
+    color: #183320;
+    font-weight: bold;
+    text-align: center;
+}
+
+#yard-panel button[aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: default;
+}
+
+#yard-panel p {
+    margin: 0;
+    color: #d2dfd3;
+}
+
+.yard-aim {
+    position: relative;
+    height: 16px;
+    margin: 5px 6px;
+    border-radius: 999px;
+    background: #364541;
+}
+
+.yard-aim-goal {
+    height: 100%;
+    margin-inline: auto;
+    border-inline: 2px solid #a8e5a4;
+    box-sizing: border-box;
+    background: #4e8054;
+}
+
+.yard-aim-indicator {
+    position: absolute;
+    left: 50%;
+    top: -4px;
+    bottom: -4px;
+    width: 4px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: #ffdd9a;
+}
+
+.yard-score {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+    #yard-panel {
+        right: 12px;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        width: min(360px, calc(100% - 24px));
+    }
+}
+
 #time-panel {
     position: absolute;
     top: 16px;

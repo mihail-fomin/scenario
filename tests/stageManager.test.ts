@@ -79,4 +79,20 @@ describe('StageManager', () => {
     expect(c.x).toBeCloseTo(0);
     expect(c.z).toBeCloseTo(-4 / 3);
   });
+
+  it('отменённый переход освобождает ожидание и не считается прибытием', async () => {
+    const chars = makeChars();
+    const stage = new StageManager(chars);
+    const interrupted = stage.goTo(LOCATIONS.garage);
+    stage.cancelWalk();
+    await interrupted;
+    expect(stage.isWalking()).toBe(false);
+    expect(stage.isAt(LOCATIONS.garage)).toBe(false);
+
+    const resumed = stage.goTo(LOCATIONS.garage);
+    chars.forEach(character => character.arrive());
+    stage.update();
+    await resumed;
+    expect(stage.isAt(LOCATIONS.garage)).toBe(true);
+  });
 });

@@ -75,6 +75,7 @@ export class Character implements CharacterInterface {
   private faceYaw = 0;
   private facePoint: THREE.Vector3 | null = null;
   private lookTarget: CharacterInterface | null = null;
+  private lookPoint: THREE.Vector3 | null = null;
   private walkBlend = 0;
   private walkPhase = 0;
   private sitting = false;
@@ -371,6 +372,7 @@ export class Character implements CharacterInterface {
       fog: false
     });
     this.nameLabel = new THREE.Mesh(new THREE.PlaneGeometry(2, 0.5), material);
+    this.nameLabel.userData.ignorePicking = true;
     this.nameLabel.renderOrder = 10;
     this.scene.add(this.nameLabel);
     this.updateLabel();
@@ -429,6 +431,10 @@ export class Character implements CharacterInterface {
 
   public lookAtCharacter(other: CharacterInterface | null): void {
     this.lookTarget = other;
+  }
+
+  public lookAtPosition(position: THREE.Vector3 | null): void {
+    this.lookPoint = position?.clone() ?? null;
   }
 
   public setEmotion(emotion: Emotion, durationSec = 0): void {
@@ -612,8 +618,8 @@ export class Character implements CharacterInterface {
 
     // Голова: поворот к собеседнику, кивки, наклон
     let headTargetYaw = 0;
-    if (this.lookTarget && !this.moveTarget) {
-      const other = this.lookTarget.group.position;
+    const other = this.lookPoint ?? (!this.moveTarget ? this.lookTarget?.group.position : undefined);
+    if (other) {
       const ang = Math.atan2(other.x - this.group.position.x, other.z - this.group.position.z);
       headTargetYaw = THREE.MathUtils.clamp(wrapAngle(ang - this.faceYaw), -1.0, 1.0);
     }

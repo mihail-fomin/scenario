@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import {
-  asphaltTexture, pavingTexture, sandTexture, pitchTexture, woodTexture, glowTexture, withRepeat
+  asphaltTexture, asphaltPatchTexture, pavingTexture, sandTexture, pitchTexture, woodTexture, glowTexture, withRepeat,
+  paintedMetalTexture, panelWallTexture, surfaceDataTexture, wornPaintTexture, applyBoxWorldUV, footballTexture, goalNetTexture
 } from '../utils/textures.js';
+import { FOOTBALL_SPOT } from '../data/yard.js';
+import { BALL_RADIUS, BALL_START, GOAL_HALF_WIDTH, GOAL_POST_RADIUS, GOAL_X } from './FootballRound.js';
+import type { Interactive } from './SceneInteraction.js';
 
 /**
  * Наполнение двора: дорога, площадки, машины, гаражи, скамейки, фонари и т.д.
@@ -74,9 +78,16 @@ export class SceneDecor {
   private carouselBoost = 0;
   private swingBoost = 0;
   private carBoost = 0;
-  private ballKick = -1;
+  private footballBall!: THREE.Mesh;
+  private readonly positiveNet = new THREE.MeshBasicMaterial({
+    map: goalNetTexture(), color: 0xdddddd, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false
+  });
+  private goalFlash = 0;
+  private readonly neutralNetColor = new THREE.Color(0xdddddd);
+  private readonly goalNetColor = new THREE.Color(0x8cfa7c);
+  private swingCycle = 0;
 
-  constructor(private scene: THREE.Scene, private register?: RegisterAsset) {
+  constructor(private scene: THREE.Scene, private register?: RegisterAsset, private onSwingCreak?: (position: THREE.Vector3) => void) {
     this.createRoadAndSidewalks();
     this.createFootpath();
     this.createPlayground();
@@ -103,6 +114,19 @@ export class SceneDecor {
     this.headlightMat.color.lerpColors(new THREE.Color(0xcfcf9a), new THREE.Color(0xffffcc), n);
   }
 
+  public setFootballBall(ball: { x: number; y: number; z: number; roll: number }): void {
+    this.footballBall.position.set(ball.x, ball.y, ball.z);
+    this.footballBall.rotation.z = -ball.roll;
+  }
+
+  public flashGoal(): void { this.goalFlash = 1; }
+
+  public resetFootball(): void {
+    this.setFootballBall({ ...BALL_START, roll: 0 });
+    this.goalFlash = 0;
+    this.updateGoalNet();
+  }
+
   /** @param deltaTime время кадра в миллисекундах (как в App.animate) */
   public update(deltaTime: number): void {
     const dt = Math.min(deltaTime, 100) / 1000;
@@ -111,12 +135,22 @@ export class SceneDecor {
     this.carouselBoost *= decay;
     this.swingBoost *= decay;
     this.carBoost *= decay;
+    if (this.goalFlash > 0) {
+      this.goalFlash = Math.max(0, this.goalFlash - dt * 1.65);
+      this.updateGoalNet();
+    }
     this.updaters.forEach(u => u(dt, this.time));
   }
 
-  private add(group: THREE.Group, id: string, label: string): void {
+  private updateGoalNet(): void {
+    this.positiveNet.color.lerpColors(this.neutralNetColor, this.goalNetColor, this.goalFlash);
+    this.positiveNet.opacity = 0.44 + 0.55 * this.goalFlash;
+  }
+
+  private add(group: THREE.Group, id: string, label: string, kind?: Interactive['kind']): void {
     group.name = id;
-    group.userData.interactive = { label };
+    const interaction: Interactive = { id, label, kind };
+    group.userData.interactive = interaction;
     this.scene.add(group);
     this.register?.(id, label, group);
   }
@@ -126,7 +160,17 @@ export class SceneDecor {
   private createRoadAndSidewalks(): void {
     const g = new THREE.Group();
     const roadZ = 45;
-    g.add(slab(240, 8, 0x3a3a3a, 0, roadZ, 0.03, asphaltTexture(), 8));
+    const road = slab(240, 8, 0x3a3a3a, 0, roadZ, 0.03);
+    const asphaltMaterial = new THREE.MeshStandardMaterial({
+      map: withRepeat(asphaltTexture(), 30, 1),
+      bumpMap: withRepeat(surfaceDataTexture('asphalt', 'height'), 30, 1), bumpScale: 0.019,
+      roughnessMap: withRepeat(surfaceDataTexture('asphalt', 'roughness'), 30, 1),
+      polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5
+    });
+    (road.material as THREE.Material).dispose();
+    road.material = asphaltMaterial;
+    g.add(road);
+    g.add(this.createRoadPatches());
     g.add(slab(240, 3, 0x9a9a9a, 0, roadZ - 5.5, 0.04, pavingTexture(), 3)); // тротуар с севера
     g.add(slab(240, 3, 0x9a9a9a, 0, roadZ + 5.5, 0.04, pavingTexture(), 3)); // тротуар с юга
 
@@ -135,13 +179,22 @@ export class SceneDecor {
     g.add(box(240, 0.15, 0.2, 0xcccccc, 0, 0.07, roadZ + 4.1, false));
 
     // Разметка
-    for (let x = -118; x < 120; x += 6) {
-      g.add(slab(3, 0.2, 0xf5f5f5, x, roadZ, 0.05));
-    }
+    const paint = new THREE.MeshLambertMaterial({
+      map: wornPaintTexture(), alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7
+    });
+    const paintLine = (width: number, length: number, x: number): THREE.Mesh => {
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(width, length), paint);
+      line.rotation.x = -Math.PI / 2;
+      line.position.set(x, 0.13, roadZ);
+      line.receiveShadow = true;
+      line.userData.ignorePicking = true;
+      return line;
+    };
+    for (let x = -118; x < 120; x += 6) g.add(paintLine(3, 0.2, x));
 
     // Пешеходный переход
     for (let i = -3; i <= 3; i++) {
-      g.add(slab(0.8, 7.6, 0xf5f5f5, 0 + i * 1.4, roadZ, 0.05));
+      g.add(paintLine(0.8, 7.6, i * 1.4));
     }
 
     // Дорожный знак «Пешеходный переход»
@@ -151,6 +204,28 @@ export class SceneDecor {
     g.add(signPole, sign);
 
     this.add(g, 'decor-road', 'Дорога и тротуары');
+  }
+
+  private createRoadPatches(): THREE.InstancedMesh {
+    const patches = [[-94, 46.4, 4.6, 1.2], [-48, 44.1, 2.7, 1.1], [-29, 46.5, 5.1, 1.8],
+      [-9, 42.9, 3.6, 0.9], [6.5, 47.4, 1.8, 0.75], [21, 43.7, 4.8, 1.45], [42, 46.7, 2.5, 1.4],
+      [62, 43.5, 3.6, 1.3], [100, 46.3, 5.4, 1.6]];
+    const material = new THREE.MeshLambertMaterial({
+      map: asphaltPatchTexture(), alphaTest: 0.48, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
+    });
+    const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, patches.length);
+    const placement = new THREE.Object3D();
+    patches.forEach(([x, z, width, depth], i) => {
+      placement.position.set(x, 0.117, z);
+      placement.rotation.set(-Math.PI / 2, 0, i % 2 ? 0.09 : -0.14);
+      placement.scale.set(width, depth, 1);
+      placement.updateMatrix();
+      mesh.setMatrixAt(i, placement.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.receiveShadow = true;
+    mesh.userData.ignorePicking = true;
+    return mesh;
   }
 
   // ---------- Дорожка от забора ----------
@@ -235,11 +310,15 @@ export class SceneDecor {
       seats.push(seat);
     }
     sw.position.set(cx - 5, 0, cz + 5);
+    sw.userData.interactive = { id: 'swings', kind: 'reaction', label: 'Качели', onClick: () => { this.swingBoost = 1; } } satisfies Interactive;
     g.add(sw);
     this.updaters.push((_dt, t) => {
       const boost = 1 + this.swingBoost * 1.2;
       seats[0].rotation.x = Math.sin(t * 1.6) * 0.5 * boost;
       seats[1].rotation.x = Math.sin(t * 1.6 + 1.3) * 0.35 * boost;
+      const cycle = Math.floor((t * 1.6 + Math.PI / 2) / Math.PI);
+      if (this.swingBoost > 0.12 && cycle !== this.swingCycle) this.onSwingCreak?.(sw.position);
+      this.swingCycle = cycle;
     });
 
     // Карусель (вращается)
@@ -252,6 +331,7 @@ export class SceneDecor {
       carousel.add(rail);
     }
     carousel.position.set(cx + 5, 0, cz + 5);
+    carousel.userData.interactive = { id: 'carousel', kind: 'reaction', label: 'Карусель', onClick: () => { this.carouselBoost = 1; } } satisfies Interactive;
     g.add(carousel);
     this.updaters.push((dt) => { carousel.rotation.y += dt * (0.5 + this.carouselBoost * 4); });
 
@@ -266,10 +346,6 @@ export class SceneDecor {
     }
 
     this.add(g, 'decor-playground', 'Детская площадка');
-    g.userData.interactive.onClick = () => {
-      this.carouselBoost = 1;
-      this.swingBoost = 1;
-    };
   }
 
   // ---------- Футбольное поле ----------
@@ -292,54 +368,33 @@ export class SceneDecor {
 
     // Ворота
     for (const side of [-1, 1]) {
-      const gx = cx + side * (w / 2);
+      const gx = cx + side * (GOAL_X - cx);
       const goal = new THREE.Group();
-      goal.add(cyl(0.06, 0.06, 2.2, 0xffffff, 0, 1.1, -1.8));
-      goal.add(cyl(0.06, 0.06, 2.2, 0xffffff, 0, 1.1, 1.8));
-      const crossbar = cyl(0.06, 0.06, 3.6, 0xffffff, 0, 2.2, 0);
+      goal.add(cyl(GOAL_POST_RADIUS, GOAL_POST_RADIUS, 2.2, 0xffffff, 0, 1.1, -GOAL_HALF_WIDTH));
+      goal.add(cyl(GOAL_POST_RADIUS, GOAL_POST_RADIUS, 2.2, 0xffffff, 0, 1.1, GOAL_HALF_WIDTH));
+      const crossbar = cyl(GOAL_POST_RADIUS, GOAL_POST_RADIUS, 2 * GOAL_HALF_WIDTH, 0xffffff, 0, 2.2, 0);
       crossbar.rotation.x = Math.PI / 2;
       goal.add(crossbar);
       const net = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.6, 2.2),
-        new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+        new THREE.PlaneGeometry(2 * GOAL_HALF_WIDTH, 2.2),
+        side > 0 ? this.positiveNet : this.positiveNet.clone()
       );
       net.rotation.y = Math.PI / 2;
-      net.position.set(-side * 1.0, 1.1, 0);
+      net.position.set(side * 1.0, 1.1, 0);
+      net.userData.ignorePicking = true;
       goal.add(net);
       goal.position.set(gx, 0, cz);
       g.add(goal);
     }
 
-    // Мяч
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), mat(0xfafafa));
-    ball.position.set(cx + 3, 0.25, cz + 2);
-    ball.castShadow = true;
-    g.add(ball);
+    this.footballBall = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 16, 12),
+      new THREE.MeshLambertMaterial({ map: footballTexture() }));
+    this.footballBall.position.set(BALL_START.x, BALL_START.y, BALL_START.z);
+    this.footballBall.castShadow = true;
+    this.footballBall.userData.interactive = { id: FOOTBALL_SPOT.id, kind: 'football', label: 'Мяч' } satisfies Interactive;
+    g.add(this.footballBall);
 
-    // Клик по полю — удар по мячу: мяч летит по дуге в случайную точку
-    const from = new THREE.Vector3();
-    const to = new THREE.Vector3();
-    this.updaters.push((dt) => {
-      if (this.ballKick < 0) return;
-      this.ballKick += dt / 1.4;
-      if (this.ballKick >= 1) {
-        this.ballKick = -1;
-        ball.position.copy(to);
-        ball.position.y = 0.25;
-        return;
-      }
-      const k = this.ballKick;
-      ball.position.lerpVectors(from, to, k);
-      ball.position.y = 0.25 + Math.sin(k * Math.PI) * 3.2;
-      ball.rotation.x += dt * 8;
-    });
-
-    this.add(g, 'decor-football', 'Футбольное поле');
-    g.userData.interactive.onClick = () => {
-      from.copy(ball.position);
-      to.set((Math.random() - 0.5) * (w - 4), 0.25, (Math.random() - 0.5) * (d - 4));
-      this.ballKick = 0;
-    };
+    this.add(g, 'decor-football', 'Футбольное поле', 'football');
   }
 
   // ---------- Гаражи ----------
@@ -349,11 +404,22 @@ export class SceneDecor {
     const startX = 14, z = 32.5;
     const colors = [0x8d6e63, 0x607d8b, 0x7e57c2, 0x78909c, 0x8d6e63, 0x546e7a, 0x6d4c41, 0x90a4ae];
     const gw = 3.2;
+    const concrete = new THREE.MeshLambertMaterial({ color: 0xc7c1b3, map: panelWallTexture() });
+    const walls = applyBoxWorldUV(new THREE.BoxGeometry(gw - 0.05, 2.6, 5), 3.15, 2.6);
+    const doorGeometry = new THREE.BoxGeometry(gw - 0.5, 2.2, 0.1);
 
     colors.forEach((c, i) => {
       const x = startX + i * gw + gw / 2;
-      g.add(box(gw - 0.05, 2.6, 5, 0x9e9e9e, x, 1.3, z)); // корпус
-      g.add(box(gw - 0.5, 2.2, 0.1, c, x, 1.15, z - 2.52)); // ворота
+      const body = new THREE.Mesh(walls, concrete);
+      body.position.set(x, 1.3, z);
+      body.castShadow = body.receiveShadow = true;
+      const door = new THREE.Mesh(doorGeometry, new THREE.MeshStandardMaterial({
+        color: c, map: paintedMetalTexture(), bumpMap: surfaceDataTexture('metal', 'height'), bumpScale: 0.025,
+        roughnessMap: surfaceDataTexture('metal', 'roughness'), roughness: 0.95, metalness: 0.14
+      }));
+      door.position.set(x, 1.15, z - 2.52);
+      door.castShadow = door.receiveShadow = true;
+      g.add(body, door);
       // ребра на воротах
       for (let k = 0; k < 4; k++) {
         g.add(box(gw - 0.5, 0.05, 0.05, 0x333333, x, 0.4 + k * 0.55, z - 2.58, false));
@@ -648,6 +714,7 @@ export class SceneDecor {
       bike.add(box(0.05, 0.05, 0.5, 0x212121, 0.45, 0.8, 0));
       bike.rotation.y = Math.PI / 2;
       bike.position.set(bx, 0, 0);
+      bike.userData.interactive = { id: `bicycle-${bx}`, kind: 'reaction', label: 'Велосипедный звонок' } satisfies Interactive;
       rack.add(bike);
     }
     rack.position.set(10, 0, -3); // свободное место у южной стены забора
