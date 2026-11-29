@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { ALL_DIALOGUE_SETS } from '../src/js/data';
+import { lyubavaDialogueSet } from '../src/js/data/lyubavaDialogue';
+import { getLocationForDialogue } from '../src/js/data/stages';
 import { FOOTBALL_SPOT, STORY_SPOTS } from '../src/js/data/yard';
 import { DialoguePlayback } from '../src/js/systems/DialoguePlayback';
 import { BALL_START, FOOTBALL_ATTEMPTS, FootballRound, GOAL_X, SCORING_HALF_WIDTH, isGoal } from '../src/js/systems/FootballRound';
 import { findInteraction } from '../src/js/systems/SceneInteraction';
 import { SceneBuildings } from '../src/js/systems/SceneBuildings';
 import { SceneDecor } from '../src/js/systems/SceneDecor';
+import { StageManager } from '../src/js/systems/StageManager';
 import { createYardProps } from '../src/js/systems/YardProps';
-import type { TTSInterface } from '../src/types/index';
+import type { CharacterInterface, TTSInterface } from '../src/types/index';
 
 vi.mock(import('../src/js/utils/textures'), async importOriginal => {
   const actual = await importOriginal();
@@ -264,6 +267,38 @@ describe('Пятиэтажки', () => {
     expect(bounds.min.z).toBeGreaterThan(34.9);
     expect(bounds.max.z).toBeGreaterThan(38.8);
     expect(bounds.min.y).toBeLessThan(0.08);
+  });
+
+  it('ставит участников нового диалога на тротуаре рядом с крыльцом «Любавы»', async () => {
+    const scene = new THREE.Scene();
+    new SceneBuildings(scene).buildAll();
+    scene.updateMatrixWorld(true);
+    const house = scene.getObjectByName('lenina-124/2');
+    const porch = house?.getObjectByName('salon-lyubava');
+    if (!house || !porch) throw new Error('Крыльцо «Любавы» отсутствует');
+
+    const characters = Array.from({ length: 3 }, () => {
+      const group = new THREE.Group();
+      return {
+        group,
+        teleportTo: (x: number, z: number) => group.position.set(x, 0, z),
+        faceTowards: vi.fn(),
+        lookAtCharacter: vi.fn()
+      } as unknown as CharacterInterface;
+    });
+    const location = getLocationForDialogue(lyubavaDialogueSet.id);
+    await new StageManager(characters).goTo(location, true);
+
+    const porchBounds = new THREE.Box3().setFromObject(porch);
+    for (const { group } of characters) {
+      const point = group.position;
+      expect(point.z).toBeGreaterThan(38);
+      expect(point.z).toBeLessThan(41);
+      expect(porchBounds.distanceToPoint(point)).toBeLessThan(4);
+      const fromAbove = point.clone().setY(18);
+      const ray = new THREE.Raycaster(fromAbove, new THREE.Vector3(0, -1, 0));
+      expect(ray.intersectObject(house, true)).toHaveLength(0);
+    }
   });
 });
 

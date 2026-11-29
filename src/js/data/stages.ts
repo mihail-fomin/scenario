@@ -18,6 +18,7 @@ export const LOCATIONS: Record<string, StageLocation> = {
   garage:     { id: 'garage',     label: 'У гаражей',            center: [26, 24],  lookAt: [26, 31], hour: 15.5 },
   football:   { id: 'football',   label: 'Футбольное поле',      center: [22, 17],  lookAt: [35, 17], hour: 17.5 },
   flowerbed:  { id: 'flowerbed',  label: 'У клумбы',             center: [-8, 14],  lookAt: [-8, 8],  hour: 10 },
+  salon:      { id: 'salon',      label: 'У «Любавы»',           center: [53, 38],  lookAt: [53, 35], hour: 16.8 },
   store:      { id: 'store',      label: 'У продуктового',       center: [30, 56],  lookAt: [30, 69], hour: 18.7 },
   playground: { id: 'playground', label: 'Детская площадка',     center: [-22, 34], lookAt: [-22, 20], hour: 19.8 },
   busstop:    { id: 'busstop',    label: 'Остановка',            center: [-12, 33], lookAt: [-12, 40], hour: 21.3 },
@@ -28,6 +29,7 @@ export const LOCATIONS: Record<string, StageLocation> = {
 export const DIALOGUE_LOCATION: Record<string, string> = {
   dialogue1: 'garage',
   dialogue4: 'flowerbed',
+  lyubava_hair_dialogue: 'salon',
   army_dialogue: 'football',
   tikhon_character_dialogue: 'yard',
   oreo_chocolate_dialogue: 'store',

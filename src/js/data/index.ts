@@ -1,6 +1,7 @@
 import { DialogueSet } from '@/types/index';
 import { brokenLegDialogueSet } from './brokenLegDialogue.js';
 import { hairProblemDialogueSet } from './hairProblemDialogue.js';
+import { lyubavaDialogueSet } from './lyubavaDialogue.js';
 import { armyDialogueSet } from './armyDialogue.js';
 import { tikhonCharacterDialogueSet } from './tikhonCharacterDialogue.js';
 import { oreoChocolateDialogueSet } from './oreoChocolateDialogue.js';
@@ -12,6 +13,7 @@ import { policeStationDialogueSet } from './policeStationDialogue.js';
 export const ALL_DIALOGUE_SETS: DialogueSet[] = [
   brokenLegDialogueSet,
   hairProblemDialogueSet,
+  lyubavaDialogueSet,
   armyDialogueSet,
   tikhonCharacterDialogueSet,
   oreoChocolateDialogueSet,
