@@ -12,6 +12,13 @@ export interface StorySpot extends YardSpot {
 
 export const GROCERY_PORCH_HEIGHT = 0.86;
 
+// В этом квартале +X направлен на север, +Z — на восток.
+export const TV_IN_SITE = {
+  x: 145, z: 103,
+  west: -42, east: 33, front: -21, back: 22,
+  gateX: -2, gateWidth: 6
+} as const;
+
 export const GARAGE_ROW = {
   startX: 14,
   z: 32.5,

@@ -437,3 +437,63 @@ describe('Школа за домом с «Любавой»', () => {
     expect(centers.max.toArray()).toEqual([36, -6]);
   });
 });
+
+describe('ТВ-ИН и соседние проезды', () => {
+  it('оставляет зазор между деревьями и корпусами ТВ-ИН', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    const scene = new THREE.Scene();
+    new SceneBuildings(scene).buildAll();
+    new SceneDecor(scene);
+    scene.updateMatrixWorld(true);
+
+    const building = scene.getObjectByName('tv-in')!;
+    const trees = scene.getObjectByName('decor-yard-trees')!;
+    const wings = building.children.filter(child => child instanceof THREE.Group && child.name !== 'tv-in-fence');
+    const clearance = wings.map(wing => new THREE.Box3().setFromObject(wing).expandByVector(new THREE.Vector3(0.3, 0, 0.3)));
+    const touchingTrees = trees.children.filter(tree => {
+      const bounds = new THREE.Box3().setFromObject(tree, true);
+      return clearance.some(wing => wing.intersectsBox(bounds));
+    });
+    expect(touchingTrees.map(({ position }) => position.toArray())).toEqual([]);
+  });
+
+  it('ориентирует вход к северному проезду и соединяет проезды с существующей дорогой и проспектом', () => {
+    const scene = new THREE.Scene();
+    const register = vi.fn();
+    new SceneBuildings(scene, register).buildAll();
+    new SceneDecor(scene);
+    scene.updateMatrixWorld(true);
+
+    const building = scene.getObjectByName('tv-in')!;
+    const lyceum = scene.getObjectByName('academic-lyceum')!;
+    const house = scene.getObjectByName('lenina-124')!;
+    const existing = scene.getObjectByName('decor-road')!;
+    const north = scene.getObjectByName('tv-in-north-drive')!;
+    const south = scene.getObjectByName('tv-in-south-drive')!;
+    const west = scene.getObjectByName('lyceum-south-drive')!;
+    const avenue = scene.getObjectByName('lenina-west-carriageway')!;
+    const parking = scene.getObjectByName('tv-in-entrance-parking')!;
+    const entrance = building.getObjectByName('tv-in-main-entrance')!;
+    const bounds = (object: THREE.Object3D) => new THREE.Box3().setFromObject(object);
+    const fromAbove = (x: number, z: number) => new THREE.Raycaster(new THREE.Vector3(x, 20, z), new THREE.Vector3(0, -1, 0));
+
+    expect(register).toHaveBeenCalledWith('tv-in', 'ТВ-ИН · Ленина, 124/1', building);
+    expect(bounds(building).min.z).toBeGreaterThan(bounds(existing).max.z);
+    expect(bounds(building).max.z).toBeLessThan(bounds(house).min.z);
+    expect(bounds(west).max.x).toBeLessThan(bounds(lyceum).min.x);
+    expect(bounds(north).min.x).toBeGreaterThan(bounds(building).max.x);
+    expect(bounds(south).max.x).toBeLessThan(bounds(building).min.x);
+    expect(new THREE.Vector3(0, 0, -1).transformDirection(entrance.matrixWorld).x).toBeCloseTo(1);
+
+    for (const [x, z, surface] of [
+      [178, 48.99, existing], [178, 49.01, north], [178, 253.99, north], [178, 254.01, avenue],
+      [66, 48.99, existing], [66, 49.01, south], [66, 253.99, south], [66, 254.01, avenue],
+      [94, 41.01, existing], [94, 40.99, west], [174.74, 101, parking], [174.76, 101, north]
+    ] as const) {
+      expect(fromAbove(x, z).intersectObject(surface, true).length).toBeGreaterThan(0);
+    }
+    const gateHits = fromAbove(166, 101).intersectObject(building.getObjectByName('tv-in-fence')!, true);
+    expect(gateHits.length).toBeGreaterThan(0);
+    expect(gateHits.every(hit => hit.point.y > 2.2)).toBe(true);
+  });
+});

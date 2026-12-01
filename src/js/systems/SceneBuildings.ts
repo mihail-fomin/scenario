@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { Window } from '../classes/Window.js';
+import { TV_IN_SITE } from '../data/yard.js';
 import { buildBrezhnevka } from './Brezhnevka.js';
 import type { BrezhnevkaOptions } from './Brezhnevka.js';
 import { buildGroceryStore } from './GroceryStore.js';
 import { buildKhrushchevHouse } from './KhrushchevHouse.js';
 import { buildSchool } from './School.js';
+import { buildTvIn } from './TvIn.js';
 import {
   stuccoTexture, fenceConcreteTexture, panelWallTexture, roofTexture, applyBoxWorldUV
 } from '../utils/textures.js';
@@ -54,6 +56,14 @@ export class SceneBuildings {
     this.createPanelHouse(9, 4, { x: 230, z: 240 }, Math.PI, { id: 'lenina-122', label: 'Ленина 122', brezhnevka: { storefronts: true } });
     this.createPanelHouse(16, 1, { x: -80, z: 30 }, Math.PI, { id: 'zavenyagina-4', label: 'Завенягина 4' });
     this.createSchool();
+
+    const tvIn = buildTvIn();
+    tvIn.name = 'tv-in';
+    tvIn.position.set(TV_IN_SITE.x, 0, TV_IN_SITE.z);
+    tvIn.rotation.y = -Math.PI / 2;
+    tvIn.userData.interactive = { id: tvIn.name, label: 'ТВ-ИН · Ленина, 124/1' };
+    this.scene.add(tvIn);
+    this.registerDebugAsset(tvIn.name, tvIn.userData.interactive.label, tvIn);
 
     this.createVerandas();
     this.createPipes();

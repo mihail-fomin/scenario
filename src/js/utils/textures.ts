@@ -442,6 +442,55 @@ export function brezhnevkaBalconyTexture(): THREE.CanvasTexture {
   });
 }
 
+export function tvInCladdingTexture(): THREE.CanvasTexture {
+  return cached('tvInCladding', random => {
+    const tile = 64;
+    const size = tile * 4;
+    const { canvas, ctx } = makeCanvas(size, size);
+    fill(ctx, size, size, [126, 128, 128]);
+    for (let y = 0; y < size; y += tile) {
+      for (let x = 0; x < size; x += tile) {
+        const tone = 207 + Math.round(random() * 18);
+        ctx.fillStyle = `rgb(${tone},${tone + 1},${tone + 2})`;
+        ctx.fillRect(x + 1, y + 1, tile - 1, tile - 1);
+      }
+    }
+    addNoise(ctx, size, size, 4, random);
+    return toTexture(canvas);
+  });
+}
+
+export function tvInSignTexture(): THREE.CanvasTexture {
+  return cached('tvInSign', () => {
+    const { canvas, ctx } = makeCanvas(512, 96);
+    fill(ctx, 512, 96, [30, 55, 110]);
+    ctx.fillStyle = '#e8edf5';
+    ctx.font = 'bold 52px sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ТВ-ИН', 28, 50);
+    ctx.font = '32px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('124/1', 484, 52);
+    return toTexture(canvas, false);
+  });
+}
+
+export function tvInRoofTexture(): THREE.CanvasTexture {
+  return cached('tvInRoof', random => {
+    const size = 192;
+    const { canvas, ctx } = makeCanvas(size, size);
+    fill(ctx, size, size, [145, 66, 56]);
+    for (let x = 0; x < size; x += 24) {
+      ctx.fillStyle = '#68372e';
+      ctx.fillRect(x, 0, 3, size);
+      ctx.fillStyle = '#a75748';
+      ctx.fillRect(x + 3, 0, 2, size);
+    }
+    addNoise(ctx, size, size, 6, random);
+    return toTexture(canvas);
+  });
+}
+
 export function schoolBrickTexture(): THREE.CanvasTexture {
   return cached('schoolBrick', random => {
     const brickWidth = 64;

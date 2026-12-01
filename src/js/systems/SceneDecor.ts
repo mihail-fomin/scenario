@@ -6,6 +6,7 @@ import {
 import { FOOTBALL_SPOT, GARAGE_ROW } from '../data/yard.js';
 import { BALL_RADIUS, BALL_START, GOAL_HALF_WIDTH, GOAL_POST_RADIUS, GOAL_X } from './FootballRound.js';
 import type { Interactive } from './SceneInteraction.js';
+import { buildTvInRoads, LYCEUM_DRIVE, TV_IN_JUNCTIONS, TV_IN_PARKING } from './TvInRoads.js';
 
 /**
  * Наполнение двора: дорога, площадки, машины, гаражи, скамейки, фонари и т.д.
@@ -89,6 +90,7 @@ export class SceneDecor {
 
   constructor(private scene: THREE.Scene, private register?: RegisterAsset, private onSwingCreak?: (position: THREE.Vector3) => void) {
     this.createRoadAndSidewalks();
+    this.add(buildTvInRoads(), 'tv-in-roads', 'Проезды у ТВ-ИН');
     this.createFootpath();
     this.createPlayground();
     this.createFootballPitch();
@@ -159,24 +161,33 @@ export class SceneDecor {
 
   private createRoadAndSidewalks(): void {
     const g = new THREE.Group();
-    const roadZ = 45;
-    const road = slab(240, 8, 0x3a3a3a, 0, roadZ, 0.03);
+    const { minX, maxX, z: roadZ, width } = LYCEUM_DRIVE;
+    const length = maxX - minX;
+    const road = slab(length, width, 0x3a3a3a, (minX + maxX) / 2, roadZ, 0.03);
     const asphaltMaterial = new THREE.MeshStandardMaterial({
-      map: withRepeat(asphaltTexture(), 30, 1),
-      bumpMap: withRepeat(surfaceDataTexture('asphalt', 'height'), 30, 1), bumpScale: 0.019,
-      roughnessMap: withRepeat(surfaceDataTexture('asphalt', 'roughness'), 30, 1),
+      map: withRepeat(asphaltTexture(), length / 8, 1),
+      bumpMap: withRepeat(surfaceDataTexture('asphalt', 'height'), length / 8, 1), bumpScale: 0.019,
+      roughnessMap: withRepeat(surfaceDataTexture('asphalt', 'roughness'), length / 8, 1),
       polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5
     });
     (road.material as THREE.Material).dispose();
     road.material = asphaltMaterial;
     g.add(road);
     g.add(this.createRoadPatches());
-    g.add(slab(240, 3, 0x9a9a9a, 0, roadZ - 5.5, 0.04, pavingTexture(), 3)); // тротуар с севера
-    g.add(slab(240, 3, 0x9a9a9a, 0, roadZ + 5.5, 0.04, pavingTexture(), 3)); // тротуар с юга
 
-    // Бордюры
-    g.add(box(240, 0.15, 0.2, 0xcccccc, 0, 0.07, roadZ - 4.1, false));
-    g.add(box(240, 0.15, 0.2, 0xcccccc, 0, 0.07, roadZ + 4.1, false));
+    const { west, south, north, halfWidth } = TV_IN_JUNCTIONS;
+    const sidewalk = (side: number, junctions: number[]): void => {
+      let start = minX;
+      for (const end of [...junctions, maxX + halfWidth]) {
+        const extent = end - halfWidth - start;
+        const x = start + extent / 2;
+        g.add(slab(extent, 3, 0x9a9a9a, x, roadZ + side * (width / 2 + 1.5), 0.04, pavingTexture(), 3));
+        g.add(box(extent, 0.15, 0.2, 0xcccccc, x, 0.07, roadZ + side * (width / 2 + 0.1), false));
+        start = end + halfWidth;
+      }
+    };
+    sidewalk(-1, [west]);
+    sidewalk(1, [south, north]);
 
     // Разметка
     const paint = new THREE.MeshLambertMaterial({
@@ -190,7 +201,9 @@ export class SceneDecor {
       line.userData.ignorePicking = true;
       return line;
     };
-    for (let x = -118; x < 120; x += 6) g.add(paintLine(3, 0.2, x));
+    for (let x = minX + 2; x < maxX - 1; x += 6) {
+      if ([west, south, north].every(junction => Math.abs(x - junction) > halfWidth + 1.5)) g.add(paintLine(3, 0.2, x));
+    }
 
     // Пешеходный переход
     for (let i = -3; i <= 3; i++) {
@@ -463,7 +476,7 @@ export class SceneDecor {
     const colors = [0xd32f2f, 0x1976d2, 0xeeeeee, 0x212121, 0xfbc02d, 0x388e3c, 0x9e9e9e, 0x6a1b9a];
 
     // Вдоль южного тротуара
-    for (const x of [-52, -38, -30, -8, 10, 20, 52, 66]) {
+    for (const x of [-52, -38, -30, -8, 10, 20, 52, 78]) {
       const car = this.createCar(colors[Math.floor(Math.random() * colors.length)]);
       car.position.set(x + rand(-0.5, 0.5), 0, 47.6);
       g.add(car);
@@ -483,6 +496,15 @@ export class SceneDecor {
       g.add(car);
     }
 
+    // У северных ворот ТВ-ИН машины стоят поперёк проезда.
+    const parkingX = (TV_IN_PARKING.minX + TV_IN_PARKING.maxX) / 2;
+    for (const [i, bay] of [2, 4, 7, 9, 15, 16, 19, 22].entries()) {
+      const car = this.createCar(colors[colors.length - 1 - i]);
+      car.position.set(parkingX, 0, TV_IN_PARKING.minZ + (bay + 0.5) * TV_IN_PARKING.bayWidth);
+      car.rotation.y = Math.PI;
+      g.add(car);
+    }
+
     this.add(g, 'decor-parked-cars', 'Припаркованные машины');
   }
 
@@ -493,7 +515,7 @@ export class SceneDecor {
       { color: 0x03a9f4, speed: 6, z: 46.8, dir: -1, offset: 30 },
       { color: 0xcddc39, speed: 10, z: 43.2, dir: 1, offset: 60 },
     ];
-    const range = 120;
+    const { minX, maxX } = LYCEUM_DRIVE;
 
     specs.forEach(s => {
       const car = this.createCar(s.color);
@@ -502,8 +524,8 @@ export class SceneDecor {
       g.add(car);
       this.updaters.push((dt) => {
         car.position.x += s.dir * s.speed * (1 + this.carBoost * 2.5) * dt;
-        if (car.position.x > range) car.position.x = -range;
-        if (car.position.x < -range) car.position.x = range;
+        if (car.position.x > maxX) car.position.x = minX;
+        if (car.position.x < minX) car.position.x = maxX;
       });
     });
 
@@ -762,6 +784,9 @@ export class SceneDecor {
       [34, 8, 'pine'], [38, 26, 'birch'], [-8, 34, 'pine'], [44, 34, 'oak'],
       [-44, 12, 'pine'], [8, 34, 'birch'], [-46, 48, 'oak'], [70, 10, 'pine'],
       [72, 50, 'oak'], [-100, 10, 'pine'], [-100, 55, 'birch'], [90, 70, 'oak'],
+      [163, 78, 'pine'], [163, 114, 'pine'], [150, 140, 'pine'], [158, 65, 'birch'],
+      [117, 67, 'birch'], [96, 95, 'oak'], [118, 117, 'birch'], [94, 146, 'birch'],
+      [120, 151, 'oak'], [91, 174, 'birch'], [133, 188, 'birch'], [155, 155, 'birch'],
     ];
 
     spots.forEach(([x, z, kind]) => {
