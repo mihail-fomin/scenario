@@ -4,6 +4,7 @@ import { DialogueSystem } from './systems/DialogueSystem.js';
 import { DialogueSetManager } from './systems/DialogueSetManager.js';
 import { TextToSpeech } from './systems/TextToSpeech.js';
 import { SceneManager } from './systems/SceneManager.js';
+import type { YardModels } from './systems/YardModels.js';
 import { UIManager } from './ui/UIManager.js';
 import { CHARACTER_DATA } from './utils/constants.js';
 import { ALL_DIALOGUE_SETS } from './data/index.js';
@@ -46,9 +47,9 @@ export class App {
   private football: FootballRound | null = null;
   private readonly eventPosition = new Vector3();
 
-  constructor() {
+  constructor(models?: YardModels) {
     this.assetDebugMode = isAssetDebugMode();
-    this.sceneManager = new SceneManager(position => this.audio.playCue('creak', position));
+    this.sceneManager = new SceneManager(position => this.audio.playCue('creak', position), models);
     this.uiManager = new UIManager();
     this.tts = new TextToSpeech();
     this.dialogueSetManager = new DialogueSetManager();

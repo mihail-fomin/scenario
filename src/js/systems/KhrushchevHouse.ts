@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Window } from '../classes/Window.js';
+import { mountAirConditioners } from '../utils/airConditioners.js';
+import type { AirConditionerSpot } from '../utils/airConditioners.js';
 import { applyBoxWorldUV, panelWallTexture, roofTexture, salonSignTexture } from '../utils/textures.js';
 import { addInstancedBoxes as addDetails } from '../utils/instancedBoxes.js';
 import type { AddBox, BoxSize } from '../utils/instancedBoxes.js';
@@ -10,7 +12,7 @@ const BASE_HEIGHT = 0.96;
 const ENTRANCE_WIDTH = 22;
 const DEPTH = 12;
 
-export function buildKhrushchevHouse(entrances: number, withSalon: boolean): THREE.Group {
+export function buildKhrushchevHouse(entrances: number, withSalon: boolean, airConditioner?: THREE.Mesh): THREE.Group {
   const house = new THREE.Group();
   const width = entrances * ENTRANCE_WIDTH;
   const facadeHeight = FLOOR_COUNT * FLOOR_HEIGHT;
@@ -71,6 +73,7 @@ export function buildKhrushchevHouse(entrances: number, withSalon: boolean): THR
     facade.rotation.y = entranceSide ? Math.PI : 0;
     facade.position.z = entranceSide ? -DEPTH / 2 : DEPTH / 2;
     house.add(facade);
+    const acSpots: AirConditionerSpot[] = [];
     addDetails(facade, box => {
       for (let entrance = 0; entrance < entrances; entrance++) {
         const x = (entrance - (entrances - 1) / 2) * ENTRANCE_WIDTH;
@@ -88,7 +91,7 @@ export function buildKhrushchevHouse(entrances: number, withSalon: boolean): THR
             window(box, x + offset, y + 1.56, i % 2 === 0 ? 1.59 : 1.87, 1.37, lit, i % 2 === 0 ? 2 : 3);
             if (floor > 0 && i === (entrance === 0 ? 0 : 3)) {
               balcony(box, x + offset, y, (entrance * 3 + floor + (entranceSide ? 1 : 0)) % balconyPanels.length, lit);
-            }
+            } else if (airConditioner && floor > 0) acSpots.push([x + offset, y + 0.39]);
           }
           if (entranceSide && floor > 0) window(box, x, y + 0.55, 0.88, 0.76, false);
         }
@@ -98,6 +101,7 @@ export function buildKhrushchevHouse(entrances: number, withSalon: boolean): THR
         box([0.105, roofY - 0.31, 0.11], [x - Math.sign(x) * 0.31, roofY / 2 + 0.155, 0.155], pipe);
       }
     });
+    if (airConditioner) mountAirConditioners(facade, airConditioner, acSpots, 2, 4);
   }
 
   for (const side of [-1, 1]) {
@@ -116,6 +120,13 @@ export function buildKhrushchevHouse(entrances: number, withSalon: boolean): THR
       for (const x of [-3.45, 3.45]) box([0.55, 0.26, 0.06], [x, 0.49, 0.042], reveal);
       box([DEPTH + 0.5, 0.105, 0.13], [0, roofY + 0.069, 0.33], pipe);
     });
+    if (airConditioner && salonEnd) {
+      const spots: AirConditionerSpot[] = [];
+      for (let floor = 2; floor < FLOOR_COUNT; floor++) {
+        spots.push([-2.04, BASE_HEIGHT + floor * FLOOR_HEIGHT + 0.39]);
+      }
+      mountAirConditioners(end, airConditioner, spots, 1);
+    }
     if (salonEnd) end.add(buildSalonPorch());
   }
 

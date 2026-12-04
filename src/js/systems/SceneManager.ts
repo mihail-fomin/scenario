@@ -10,6 +10,7 @@ import { TimeOfDay } from './TimeOfDay.js';
 import { NpcSystem } from './NpcSystem.js';
 import { SceneInteraction } from './SceneInteraction.js';
 import { createYardProps } from './YardProps.js';
+import type { YardModels } from './YardModels.js';
 import { grassTexture, withRepeat, setMaxAnisotropy } from '../utils/textures.js';
 
 export class SceneManager implements SceneManagerInterface {
@@ -38,7 +39,7 @@ export class SceneManager implements SceneManagerInterface {
   private readonly shadowUp = new THREE.Vector3();
   private readonly shadowCenter = new THREE.Vector3();
   
-  constructor(private onSwingCreak?: (position: THREE.Vector3) => void) {
+  constructor(private onSwingCreak?: (position: THREE.Vector3) => void, private models: YardModels = {}) {
     this.assetDebugMode = isAssetDebugMode();
     this.init();
   }
@@ -218,15 +219,16 @@ export class SceneManager implements SceneManagerInterface {
     this.scene.add(floor);
 
     // Застройка: забор, детский сад, магазин, дома, веранды, трубы, деревья
-    new SceneBuildings(this.scene, this.assetDebugMode
-      ? (id, label, group) => this.registerDebugAsset(id, label, group)
-      : undefined
+    new SceneBuildings(
+      this.scene,
+      this.assetDebugMode ? (id, label, group) => this.registerDebugAsset(id, label, group) : undefined,
+      this.models.airConditioner
     ).buildAll();
 
     // Наполнение двора: дорога, площадки, машины, гаражи и т.д.
     this.decor = new SceneDecor(this.scene, (id, label, group) => {
       if (this.assetDebugMode) this.registerDebugAsset(id, label, group);
-    }, this.onSwingCreak);
+    }, this.onSwingCreak, this.models.roads);
     this.updateYardProps = createYardProps(this.scene, this.assetDebugMode
       ? (id, label, group) => this.registerDebugAsset(id, label, group)
       : undefined

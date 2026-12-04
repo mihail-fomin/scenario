@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { GROCERY_PORCH_HEIGHT } from '../data/yard.js';
+import { mountAirConditioners } from '../utils/airConditioners.js';
 import { applyBoxWorldUV, panelWallTexture, pavingTexture, storePosterTexture, storeSidingTexture, storeSignTexture, withRepeat } from '../utils/textures.js';
 
-export function buildGroceryStore(): THREE.Group {
+export function buildGroceryStore(airConditioner?: THREE.Mesh): THREE.Group {
   const store = new THREE.Group();
   const width = 30, depth = 10, height = 5.35;
   const frontZ = -depth / 2;
@@ -68,6 +69,10 @@ export function buildGroceryStore(): THREE.Group {
   for (const [x, w, h, subject] of [[8.35, 4.35, 2.02, 'groceries'], [-9.2, 3.45, 1.72, 'fruit']] as const) {
     box(w + 0.06, h + 0.06, 0.04, x, 2.38, frontZ - 0.033, mortar);
     face(w, h, x, 2.38, frontZ - 0.067, new THREE.MeshLambertMaterial({ map: storePosterTexture(subject) }));
+  }
+  if (airConditioner) {
+    mountAirConditioners(store, airConditioner, [[-5.8, 3.05, frontZ, Math.PI], [5.1, 3.05, frontZ, Math.PI]], 1);
+    mountAirConditioners(store, airConditioner, [[-9.2, 3.05, depth / 2], [6.8, 3.05, depth / 2], [10, 3.05, depth / 2]], 1, 2);
   }
 
   const lightBody = new THREE.MeshLambertMaterial({ color: 0x363a37 });

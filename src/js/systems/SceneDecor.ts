@@ -6,7 +6,8 @@ import {
 import { FOOTBALL_SPOT, GARAGE_APRON_HEIGHT, GARAGE_ROW } from '../data/yard.js';
 import { BALL_RADIUS, BALL_START, GOAL_HALF_WIDTH, GOAL_POST_RADIUS, GOAL_X } from './FootballRound.js';
 import type { Interactive } from './SceneInteraction.js';
-import { buildTvInRoads, LYCEUM_DRIVE, TV_IN_JUNCTIONS, TV_IN_PARKING } from './TvInRoads.js';
+import { addLyceumRoadModels, buildTvInRoads, LYCEUM_DRIVE, LYCEUM_TILE_HALF_WIDTH, TV_IN_JUNCTIONS, TV_IN_PARKING } from './TvInRoads.js';
+import type { RoadModels } from './YardModels.js';
 
 /**
  * Наполнение двора: дорога, площадки, машины, гаражи, скамейки, фонари и т.д.
@@ -88,9 +89,11 @@ export class SceneDecor {
   private readonly goalNetColor = new THREE.Color(0x8cfa7c);
   private swingCycle = 0;
 
-  constructor(private scene: THREE.Scene, private register?: RegisterAsset, private onSwingCreak?: (position: THREE.Vector3) => void) {
-    this.createRoadAndSidewalks();
-    this.add(buildTvInRoads(), 'tv-in-roads', 'Проезды у ТВ-ИН');
+  constructor(private scene: THREE.Scene, private register?: RegisterAsset,
+    private onSwingCreak?: (position: THREE.Vector3) => void, roadModels?: RoadModels
+  ) {
+    this.createRoadAndSidewalks(roadModels);
+    this.add(buildTvInRoads(roadModels !== undefined), 'tv-in-roads', 'Проезды у ТВ-ИН');
     this.createFootpath();
     this.createPlayground();
     this.createFootballPitch();
@@ -159,8 +162,38 @@ export class SceneDecor {
 
   // ---------- Дорога ----------
 
-  private createRoadAndSidewalks(): void {
+  private createRoadAndSidewalks(models?: RoadModels): void {
     const g = new THREE.Group();
+    if (models) addLyceumRoadModels(g, models);
+    else this.addProceduralRoad(g);
+
+    const { minX, maxX, z: roadZ, width } = LYCEUM_DRIVE;
+    const { west, south, north, halfWidth } = TV_IN_JUNCTIONS;
+    const innerEdge = models ? LYCEUM_TILE_HALF_WIDTH : width / 2;
+    const walkWidth = width / 2 + 3 - innerEdge;
+    const sidewalk = (side: number, junctions: number[]): void => {
+      let start = minX;
+      for (const end of [...junctions, maxX + halfWidth]) {
+        const extent = end - halfWidth - start;
+        const x = start + extent / 2;
+        g.add(slab(extent, walkWidth, 0x9a9a9a, x, roadZ + side * (innerEdge + walkWidth / 2),
+          models ? 0.065 : 0.04, pavingTexture(), 3));
+        if (!models) g.add(box(extent, 0.15, 0.2, 0xcccccc, x, 0.07, roadZ + side * (width / 2 + 0.1), false));
+        start = end + halfWidth;
+      }
+    };
+    sidewalk(-1, [west]);
+    sidewalk(1, [south, north]);
+
+    // Дорожный знак «Пешеходный переход»
+    const signPole = cyl(0.06, 0.06, 2.8, 0x666666, -6, 1.4, roadZ - 4.8);
+    const sign = box(0.9, 0.9, 0.06, 0x1565c0, -6, 2.9, roadZ - 4.8);
+    sign.rotation.z = Math.PI / 4;
+    g.add(signPole, sign);
+    this.add(g, 'decor-road', 'Дорога и тротуары');
+  }
+
+  private addProceduralRoad(g: THREE.Group): void {
     const { minX, maxX, z: roadZ, width } = LYCEUM_DRIVE;
     const length = maxX - minX;
     const road = slab(length, width, 0x3a3a3a, (minX + maxX) / 2, roadZ, 0.03);
@@ -172,23 +205,9 @@ export class SceneDecor {
     });
     (road.material as THREE.Material).dispose();
     road.material = asphaltMaterial;
-    g.add(road);
-    g.add(this.createRoadPatches());
+    g.add(road, this.createRoadPatches());
 
     const { west, south, north, halfWidth } = TV_IN_JUNCTIONS;
-    const sidewalk = (side: number, junctions: number[]): void => {
-      let start = minX;
-      for (const end of [...junctions, maxX + halfWidth]) {
-        const extent = end - halfWidth - start;
-        const x = start + extent / 2;
-        g.add(slab(extent, 3, 0x9a9a9a, x, roadZ + side * (width / 2 + 1.5), 0.04, pavingTexture(), 3));
-        g.add(box(extent, 0.15, 0.2, 0xcccccc, x, 0.07, roadZ + side * (width / 2 + 0.1), false));
-        start = end + halfWidth;
-      }
-    };
-    sidewalk(-1, [west]);
-    sidewalk(1, [south, north]);
-
     // Разметка
     const paint = new THREE.MeshLambertMaterial({
       map: wornPaintTexture(), alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7
@@ -209,14 +228,6 @@ export class SceneDecor {
     for (let i = -3; i <= 3; i++) {
       g.add(paintLine(0.8, 7.6, i * 1.4));
     }
-
-    // Дорожный знак «Пешеходный переход»
-    const signPole = cyl(0.06, 0.06, 2.8, 0x666666, -6, 1.4, roadZ - 4.8);
-    const sign = box(0.9, 0.9, 0.06, 0x1565c0, -6, 2.9, roadZ - 4.8);
-    sign.rotation.z = Math.PI / 4;
-    g.add(signPole, sign);
-
-    this.add(g, 'decor-road', 'Дорога и тротуары');
   }
 
   private createRoadPatches(): THREE.InstancedMesh {
@@ -786,8 +797,8 @@ export class SceneDecor {
     const spots: [number, number, 'oak' | 'pine' | 'birch'][] = [
       [-36, 8, 'birch'], [-30, 34, 'oak'], [-14, 12, 'birch'], [14, 6, 'oak'],
       [34, 8, 'pine'], [38, 26, 'birch'], [-8, 34, 'pine'], [44, 34, 'oak'],
-      [-44, 12, 'pine'], [8, 34, 'birch'], [-46, 48, 'oak'], [70, 10, 'pine'],
-      [72, 50, 'oak'], [-100, 10, 'pine'], [-100, 55, 'birch'], [90, 70, 'oak'],
+      [-44, 12, 'pine'], [8, 34, 'birch'], [-46, 35, 'oak'], [70, 10, 'pine'],
+      [72, 54.5, 'oak'], [-100, 10, 'pine'], [-100, 55, 'birch'], [90, 70, 'oak'],
       [163, 78, 'pine'], [163, 114, 'pine'], [150, 140, 'pine'], [158, 65, 'birch'],
       [117, 67, 'birch'], [96, 95, 'oak'], [118, 117, 'birch'], [94, 146, 'birch'],
       [120, 151, 'oak'], [91, 174, 'birch'], [133, 188, 'birch'], [155, 155, 'birch'],

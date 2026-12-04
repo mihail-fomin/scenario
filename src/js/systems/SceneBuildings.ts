@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Window } from '../classes/Window.js';
 import { TV_IN_SITE } from '../data/yard.js';
+import { mountAirConditioners } from '../utils/airConditioners.js';
+import type { AirConditionerSpot } from '../utils/airConditioners.js';
 import { buildBrezhnevka } from './Brezhnevka.js';
 import type { BrezhnevkaOptions } from './Brezhnevka.js';
 import { buildGroceryStore } from './GroceryStore.js';
@@ -18,7 +20,7 @@ export type RegisterBuilding = (id: string, label: string, group: THREE.Group) =
  * Вынесено из SceneManager. Если передан register, объекты регистрируются в режиме отладки ассетов.
  */
 export class SceneBuildings {
-  constructor(private scene: THREE.Scene, private register?: RegisterBuilding) {}
+  constructor(private scene: THREE.Scene, private register?: RegisterBuilding, private airConditioner?: THREE.Mesh) {}
 
   /** Режим отладки ассетов включён, если передан колбэк регистрации */
   private get assetDebugMode(): boolean {
@@ -39,7 +41,7 @@ export class SceneBuildings {
     this.createKindergarten();
 
     // Продуктовый магазин
-    const groceryStore = buildGroceryStore();
+    const groceryStore = buildGroceryStore(this.airConditioner);
     groceryStore.name = 'grocery-store';
     groceryStore.position.set(30, 0, 69);
     this.scene.add(groceryStore);
@@ -57,7 +59,7 @@ export class SceneBuildings {
     this.createPanelHouse(16, 1, { x: -80, z: 30 }, Math.PI, { id: 'zavenyagina-4', label: 'Завенягина 4' });
     this.createSchool();
 
-    const tvIn = buildTvIn();
+    const tvIn = buildTvIn(this.airConditioner);
     tvIn.name = 'tv-in';
     tvIn.position.set(TV_IN_SITE.x, 0, TV_IN_SITE.z);
     tvIn.rotation.y = -Math.PI / 2;
@@ -243,8 +245,8 @@ export class SceneBuildings {
     debugMeta?: { id: string; label: string; brezhnevka?: BrezhnevkaOptions }
   ): void {
     let houseGroup: THREE.Group;
-    if (floors === 9) houseGroup = buildBrezhnevka(entrances, debugMeta?.brezhnevka);
-    else if (floors === 5) houseGroup = buildKhrushchevHouse(entrances, debugMeta?.id === 'lenina-124/2');
+    if (floors === 9) houseGroup = buildBrezhnevka(entrances, { ...debugMeta?.brezhnevka, airConditioner: this.airConditioner });
+    else if (floors === 5) houseGroup = buildKhrushchevHouse(entrances, debugMeta?.id === 'lenina-124/2', this.airConditioner);
     else houseGroup = this.buildPanelHouse(floors, entrances);
     if (debugMeta) houseGroup.name = debugMeta.id;
     houseGroup.rotation.y = rotation;
@@ -265,6 +267,7 @@ export class SceneBuildings {
     
     // Основная структура дома - панельные блоки
     const panelMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff, map: panelWallTexture() }); // Панели со швами
+    const acSpots: AirConditionerSpot[] = [];
     
     // Создаем этажи (относительно центра группы)
     for (let floor = 0; floor < floors; floor++) {
@@ -280,7 +283,18 @@ export class SceneBuildings {
       
       // Окна на каждом этаже для каждого подъезда (передняя и задняя стороны)
       this.createFloorWindows(houseGroup, floorY, entrances, entranceWidth, houseDepth, 2);
+      if (this.airConditioner && floor > 0) {
+        for (let entrance = 0; entrance < entrances; entrance++) {
+          const x = (entrance - (entrances - 1) / 2) * entranceWidth;
+          for (const side of [-1, 1]) {
+            for (const offset of [-4.1, 4.1]) {
+              acSpots.push([x + offset, floorY - 0.25, side * houseDepth / 2, side < 0 ? Math.PI : 0]);
+            }
+          }
+        }
+      }
     }
+    if (this.airConditioner) mountAirConditioners(houseGroup, this.airConditioner, acSpots, 3, 5);
     
     // Подъезды с дверями и углублениями (только на первом этаже)
     for (let entrance = 0; entrance < entrances; entrance++) {

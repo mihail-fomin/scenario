@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Window } from '../classes/Window.js';
 import { TV_IN_SITE } from '../data/yard.js';
+import { mountAirConditioners } from '../utils/airConditioners.js';
+import type { AirConditionerSpot } from '../utils/airConditioners.js';
 import { addInstancedBoxes } from '../utils/instancedBoxes.js';
 import { applyBoxWorldUV, pavingTexture, tvInCladdingTexture, tvInRoofTexture, tvInSignTexture } from '../utils/textures.js';
 
@@ -25,7 +27,7 @@ function hipRoof(width: number, depth: number, rise: number): THREE.BufferGeomet
   return geometry;
 }
 
-export function buildTvIn(): THREE.Group {
+export function buildTvIn(airConditioner?: THREE.Mesh): THREE.Group {
   const tvIn = new THREE.Group();
   const material = (color: number) => new THREE.MeshLambertMaterial({ color });
   const cladding = new THREE.MeshLambertMaterial({ map: tvInCladdingTexture() });
@@ -80,6 +82,7 @@ export function buildTvIn(): THREE.Group {
       const length = side % 2 === 0 ? width : depth;
       const count = Math.floor(length / 3.7);
       const entrance = name === 'tv-in-main-entrance' && side === 2;
+      const acSpots: AirConditionerSpot[] = [];
       facade.position.set(Math.sin(angle) * width / 2, 0, Math.cos(angle) * depth / 2);
       facade.rotation.y = angle;
       addInstancedBoxes(facade, box => {
@@ -101,6 +104,7 @@ export function buildTvIn(): THREE.Group {
             box([0.065, 1.42, 0.045], [u, y, 0.166], frame);
             box([2.32, 0.06, 0.045], [u, y + 0.44, 0.166], frame);
             box([2.76, 0.075, 0.26], [u, y - 0.86, 0.12], concrete);
+            if (airConditioner && side === 2 && levelCount === 2 && !entrance) acSpots.push([u, y - 1.28]);
           }
         }
         if (entrance) {
@@ -115,6 +119,7 @@ export function buildTvIn(): THREE.Group {
           for (const u of [-3.35, 3.35]) box([0.12, 3.01, 0.12], [u, 1.505, 2.48], metal);
         }
       });
+      if (airConditioner) mountAirConditioners(facade, airConditioner, acSpots, 1, 2);
       if (entrance) {
         const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 1.09), new THREE.MeshLambertMaterial({ map: tvInSignTexture() }));
         sign.position.set(0, 3.9, 0.095);

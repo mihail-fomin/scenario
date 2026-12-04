@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { Window } from '../classes/Window.js';
+import { mountAirConditioners } from '../utils/airConditioners.js';
+import type { AirConditionerSpot } from '../utils/airConditioners.js';
 import { addInstancedBoxes } from '../utils/instancedBoxes.js';
 import type { AddBox, BoxSize } from '../utils/instancedBoxes.js';
 import { applyBoxWorldUV, brezhnevkaBalconyTexture, brezhnevkaTileTexture, roofTexture } from '../utils/textures.js';
 
 export interface BrezhnevkaOptions {
   storefronts?: boolean;
+  airConditioner?: THREE.Mesh;
 }
 
 const FLOOR_COUNT = 9;
@@ -83,6 +86,7 @@ export function buildBrezhnevka(entrances: number, options: BrezhnevkaOptions = 
     face.rotation.y = streetSide ? 0 : Math.PI;
     house.add(face);
     const hasShops = streetSide && options.storefronts;
+    const acSpots: AirConditionerSpot[] = [];
 
     addInstancedBoxes(face, box => {
       for (let section = 0; section < entrances; section++) {
@@ -113,6 +117,7 @@ export function buildBrezhnevka(entrances: number, options: BrezhnevkaOptions = 
             const openingWidth = hasBalcony ? 2.38 : column % 3 === 1 ? 1.52 : 1.24;
             opening(box, x + offset, floorY + 1.64, openingWidth, 1.37, 0.027, seed, hasBalcony ? 3 : 2);
             if (hasBalcony) balcony(box, x + offset, floorY, 3.12, seed);
+            else if (floor > 0 && options.airConditioner) acSpots.push([x + offset, floorY + 0.46]);
             else if (floor > 0 && seed % 29 === 0) {
               box([0.61, 0.46, 0.26], [x + offset + 0.89, floorY + 1.09, 0.146], frames[1]);
               box([0.41, 0.31, 0.025], [x + offset + 0.89, floorY + 1.09, 0.284], recess);
@@ -124,6 +129,7 @@ export function buildBrezhnevka(entrances: number, options: BrezhnevkaOptions = 
         }
       }
     });
+    if (options.airConditioner) mountAirConditioners(face, options.airConditioner, acSpots, 2, 4);
   }
 
   for (const side of [-1, 1] as const) {
