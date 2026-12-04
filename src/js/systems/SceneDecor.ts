@@ -3,7 +3,7 @@ import {
   asphaltTexture, asphaltPatchTexture, pavingTexture, sandTexture, pitchTexture, woodTexture, glowTexture, withRepeat,
   paintedMetalTexture, panelWallTexture, surfaceDataTexture, wornPaintTexture, applyBoxWorldUV, footballTexture, goalNetTexture
 } from '../utils/textures.js';
-import { FOOTBALL_SPOT, GARAGE_ROW } from '../data/yard.js';
+import { FOOTBALL_SPOT, GARAGE_APRON_HEIGHT, GARAGE_ROW } from '../data/yard.js';
 import { BALL_RADIUS, BALL_START, GOAL_HALF_WIDTH, GOAL_POST_RADIUS, GOAL_X } from './FootballRound.js';
 import type { Interactive } from './SceneInteraction.js';
 import { buildTvInRoads, LYCEUM_DRIVE, TV_IN_JUNCTIONS, TV_IN_PARKING } from './TvInRoads.js';
@@ -439,6 +439,10 @@ export class SceneDecor {
     // Плоская крыша
     const rowWidth = colors.length * gw;
     g.add(box(rowWidth + 2 * roofOverhang, 0.2, depth + 2 * roofOverhang, 0x424242, startX + rowWidth / 2, 2.7, z));
+    const apron = slab(rowWidth, 3.8, 0x666666, startX + rowWidth / 2, z - depth / 2 - 1.9,
+      GARAGE_APRON_HEIGHT - 0.08, asphaltTexture(), 5);
+    apron.userData.ignorePicking = true;
+    g.add(apron);
 
     this.add(g, 'decor-garages', 'Гаражи');
   }

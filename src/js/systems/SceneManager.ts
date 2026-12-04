@@ -25,6 +25,7 @@ export class SceneManager implements SceneManagerInterface {
   private debugHelpers: THREE.Object3D[] = [];
   private assetDebugMode: boolean = false;
   private decor: SceneDecor | null = null;
+  private updateYardProps!: (dtSec: number) => void;
   private npcs: NpcSystem | null = null;
   private interaction: SceneInteraction | null = null;
   private timeOfDay!: TimeOfDay;
@@ -226,7 +227,10 @@ export class SceneManager implements SceneManagerInterface {
     this.decor = new SceneDecor(this.scene, (id, label, group) => {
       if (this.assetDebugMode) this.registerDebugAsset(id, label, group);
     }, this.onSwingCreak);
-    createYardProps(this.scene);
+    this.updateYardProps = createYardProps(this.scene, this.assetDebugMode
+      ? (id, label, group) => this.registerDebugAsset(id, label, group)
+      : undefined
+    );
 
     // Жители двора: бабушки, дети, прохожие
     this.npcs = new NpcSystem(this.scene, this.camera);
@@ -253,6 +257,7 @@ export class SceneManager implements SceneManagerInterface {
 
     // Анимация декора (машины, качели, облака) и статистов
     this.decor?.update(deltaTime);
+    this.updateYardProps(dtSec);
     this.npcs?.update(deltaTime);
     this.interaction?.update(dtSec);
 

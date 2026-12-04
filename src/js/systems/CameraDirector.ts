@@ -72,6 +72,7 @@ export class CameraDirector {
     let kind = SHOT_CYCLE[this.lineCounter % SHOT_CYCLE.length];
     if (text.length < 45 || emotion === 'angry' || emotion === 'surprised') kind = 'close';
     else if (text.length > 170 && (kind === 'close' || kind === 'wide')) kind = 'medium';
+    if (this.lineCounter === 0 && this.stage.getLocation().frameSubjectDuringDialogue) kind = 'wide';
     this.lineShot = kind;
     this.lineCounter++;
   }
@@ -105,15 +106,15 @@ export class CameraDirector {
 
   public update(dtSec: number): void {
     this.clock += dtSec;
-
-    if (this.mode === 'establish') {
+    if (this.mode === 'line' && this.idleAt > 0 && this.clock >= this.idleAt) {
+      this.mode = 'idle';
+    }
+    const showSubject = this.mode === 'line' && this.lineShot === 'wide' && this.stage.getLocation().frameSubjectDuringDialogue;
+    if (this.mode === 'establish' || showSubject) {
       this.computeEstablish();
       this.controller.setShot(this.arrivalShot, this.cutOnArrival);
       this.cutOnArrival = false;
       return;
-    }
-    if (this.mode === 'line' && this.idleAt > 0 && this.clock >= this.idleAt) {
-      this.mode = 'idle';
     }
     switch (this.mode) {
       case 'follow': this.computeFollow(); break;

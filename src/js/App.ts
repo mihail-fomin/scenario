@@ -143,6 +143,7 @@ export class App {
       return true;
     }
     if (info.kind === 'story') {
+      info.onClick?.();
       if (info.id) this.explore(info.id);
       return true;
     }

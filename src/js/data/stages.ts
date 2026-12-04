@@ -1,3 +1,5 @@
+import { VAZ_2106_SPOT } from './yard.js';
+
 /**
  * Места действия. Для каждой темы разговора персонажи идут в «своё» место двора,
  * а режиссёр камеры и время суток подстраиваются под него.
@@ -13,6 +15,8 @@ export interface StageLocation {
   hour: number;
   /** Позиция камеры и предмет разговора в мировых координатах. */
   arrivalView?: { camera: [number, number, number]; subject: [number, number, number] };
+  /** Показывать предмет в первой реплике и на общих планах. */
+  frameSubjectDuringDialogue?: boolean;
 }
 
 export const LOCATIONS: Record<string, StageLocation> = {
@@ -23,6 +27,12 @@ export const LOCATIONS: Record<string, StageLocation> = {
   garage: {
     id: 'garage', label: 'У гаражей', center: [26, 24], lookAt: [26, 31], hour: 15.5,
     arrivalView: { camera: [30.8, 4, 15.7], subject: [25.2, 1.85, 29.89] }
+  },
+  garageCar: {
+    id: 'garageCar', label: 'У белой шестерки', center: [31, 25.9],
+    lookAt: [VAZ_2106_SPOT.position[0], VAZ_2106_SPOT.position[2]], hour: 15.5,
+    arrivalView: { camera: [37.4, 3.1, 21.1], subject: VAZ_2106_SPOT.position },
+    frameSubjectDuringDialogue: true
   },
   football: {
     id: 'football', label: 'Футбольное поле', center: [22, 17], lookAt: [35, 17], hour: 17.5,
@@ -64,7 +74,8 @@ export const DIALOGUE_LOCATION: Record<string, string> = {
   oreo_chocolate_dialogue: 'store',
   grisha_shit_dialogue: 'playground',
   grisha_twins_dialogue: 'busstop',
-  police_station_dialogue: 'crossing'
+  police_station_dialogue: 'crossing',
+  [VAZ_2106_SPOT.dialogueId]: 'garageCar'
 };
 
 export function getLocationForDialogue(dialogueSetId: string): StageLocation {

@@ -28,6 +28,14 @@ export const GARAGE_ROW = {
   colors: [0x8d6e63, 0x607d8b, 0x7e57c2, 0x78909c, 0x8d6e63, 0x546e7a, 0x6d4c41, 0x90a4ae]
 } as const;
 
+export const GARAGE_APRON_HEIGHT = 0.1;
+
+export const VAZ_2106_SPOT: StorySpot = {
+  id: 'vaz-2106', label: 'Белая ВАЗ-2106', dialogueId: 'vaz_2106_dialogue',
+  clue: 'Эту шестерку Миша однажды вывел на лёд Урала.',
+  position: [31, 0.85, 27.9], view: { yaw: 2.26, pitch: 0.24, radius: 5.7 }
+};
+
 export const STORY_SPOTS: StorySpot[] = [
   {
     id: 'garage-number', label: 'Номер на воротах', dialogueId: 'dialogue1',
@@ -53,7 +61,8 @@ export const STORY_SPOTS: StorySpot[] = [
     id: 'flowerbed-marker', label: 'Табличка среди цветов', dialogueId: 'dialogue4',
     clue: 'Рядом с этой клумбой Лёха объясняет друзьям, почему у него такая линия волос.',
     position: [-8, 0.64, 9.2], view: { yaw: 0.22, pitch: 0.43, radius: 3.1 }
-  }
+  },
+  VAZ_2106_SPOT
 ];
 
 export const FOOTBALL_SPOT: YardSpot = {

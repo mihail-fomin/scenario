@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { STORY_SPOTS } from '../data/yard.js';
+import { GARAGE_APRON_HEIGHT, STORY_SPOTS, VAZ_2106_SPOT } from '../data/yard.js';
 import type { Interactive } from './SceneInteraction.js';
+import { buildVaz2106 } from './Vaz2106.js';
+import type { RegisterAsset } from './SceneDecor.js';
 
 function labelTexture(paint: (context: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -47,7 +49,8 @@ function shoeTexture(): THREE.CanvasTexture {
   });
 }
 
-export function createYardProps(scene: THREE.Scene): void {
+export function createYardProps(scene: THREE.Scene, register?: RegisterAsset): (dtSec: number) => void {
+  const vaz = buildVaz2106();
   for (const spot of STORY_SPOTS) {
     const group = new THREE.Group();
     group.name = spot.id;
@@ -57,6 +60,14 @@ export function createYardProps(scene: THREE.Scene): void {
 
     let panel: THREE.Mesh;
     switch (spot.id) {
+      case VAZ_2106_SPOT.id: {
+        vaz.group.position.y = GARAGE_APRON_HEIGHT - spot.position[1];
+        interaction.onClick = vaz.flashLights;
+        group.add(vaz.group);
+        scene.add(group);
+        register?.(spot.id, spot.label, group);
+        continue;
+      }
       case 'garage-number':
         panel = sign(0.85, 0.48, plaque('04', 'ГАРАЖ', '#e3d9b6', '#253430'));
         panel.rotation.y = Math.PI;
@@ -86,6 +97,7 @@ export function createYardProps(scene: THREE.Scene): void {
     group.add(panel);
     scene.add(group);
   }
+  return vaz.updateLights;
 }
 
 function sign(width: number, height: number, map: THREE.Texture, cutout = false): THREE.Mesh {

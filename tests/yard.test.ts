@@ -11,6 +11,7 @@ import { SceneBuildings } from '../src/js/systems/SceneBuildings';
 import { SceneDecor } from '../src/js/systems/SceneDecor';
 import { StageManager } from '../src/js/systems/StageManager';
 import { createYardProps } from '../src/js/systems/YardProps';
+import { buildVaz2106 } from '../src/js/systems/Vaz2106';
 import type { CharacterInterface, TTSInterface } from '../src/types/index';
 
 vi.mock(import('../src/js/utils/textures'), async importOriginal => {
@@ -81,6 +82,33 @@ describe('Футбольный раунд', () => {
     expect(round.shoot()).toBe(false);
     expect(new FootballRound().attempts).toBe(0);
   });
+});
+
+it('мигает фарами и аварийкой ВАЗ-2106 в одной фазе и перезапускает цикл', () => {
+  const car = buildVaz2106();
+  const materials = car.group.children.flatMap(part =>
+    part instanceof THREE.Mesh && part.material instanceof THREE.MeshStandardMaterial ? [part.material] : []
+  );
+  const headlights = materials.find(material => material.name === 'headlights')!;
+  const signals = materials.find(material => material.name === 'turn-signals')!;
+  const lights = () => [headlights.emissiveIntensity > 0, signals.emissiveIntensity > 0];
+
+  expect(lights()).toEqual([false, false]);
+  car.flashLights();
+  for (let pulse = 0; pulse < 4; pulse++) {
+    expect(lights()).toEqual([true, true]);
+    car.updateLights(0.41);
+    expect(lights()).toEqual([false, false]);
+    car.updateLights(0.41);
+  }
+  car.updateLights(0.2);
+  expect(lights()).toEqual([false, false]);
+
+  car.flashLights();
+  car.updateLights(0.5);
+  expect(lights()).toEqual([false, false]);
+  car.flashLights();
+  expect(lights()).toEqual([true, true]);
 });
 
 describe('Запуск историй', () => {
@@ -231,12 +259,16 @@ describe('Выбор предмета в сцене', () => {
       const offset = new THREE.Vector3(...view.subject).sub(eye);
       const distance = offset.length();
       const ray = new THREE.Raycaster(eye, offset.normalize(), 0, distance - 0.035);
-      const blocked = ray.intersectObjects(solids, false).some(({ object, face }) => {
+      const spot = STORY_SPOTS.find(candidate => candidate.position.every((coordinate, i) => coordinate === view.subject[i]));
+      const hits = ray.intersectObjects(solids, false).filter(({ object, face }) => {
         const { material } = object as THREE.Mesh;
         const surface = Array.isArray(material) ? material[face?.materialIndex ?? 0] : material;
         return surface?.visible && (!surface.transparent || surface.opacity >= 0.75);
       });
-      expect(blocked, location.label).toBe(false);
+      if (hits.length) {
+        expect(spot, location.label).toBeDefined();
+        expect(findInteraction(hits)?.info.id, location.label).toBe(spot?.id);
+      }
     }
   });
 
